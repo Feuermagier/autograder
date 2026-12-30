@@ -203,6 +203,54 @@ class TestRuntimeExceptionCatchCheck extends AbstractCheckTest {
     }
 
     @Test
+    void testThrownAndCaughtRuntimeExceptionIsOnlyReportedOnce() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test(String text) {
+                    try {
+                        if (text.isEmpty()) {
+                            throw new IllegalStateException("empty");
+                        }
+                    } catch (IllegalStateException exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+            """), List.of(ProblemType.RUNTIME_EXCEPTION_CAUGHT, ProblemType.EXCEPTION_CAUGHT_IN_SURROUNDING_BLOCK));
+
+        assertEquals(ProblemType.EXCEPTION_CAUGHT_IN_SURROUNDING_BLOCK, problems.next().getProblemType());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testMultiCatchWithOnlyOneThrownTypeStillReportsOtherType() throws IOException, LinterException {
+        var problems = this.check(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test(String text) {
+                    try {
+                        if (text.isEmpty()) {
+                            throw new IllegalStateException("empty");
+                        }
+                    } catch (IllegalStateException | IllegalArgumentException exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+            """), List.of(ProblemType.RUNTIME_EXCEPTION_CAUGHT, ProblemType.EXCEPTION_CAUGHT_IN_SURROUNDING_BLOCK));
+
+        // both are reported for the same line, so their order does not matter
+        assertEquals(2, problems.size());
+        assertTrue(problems.stream().anyMatch(problem -> problem.getProblemType() == ProblemType.EXCEPTION_CAUGHT_IN_SURROUNDING_BLOCK));
+        assertEqualsRuntimeException(
+            problems.stream()
+                .filter(problem -> problem.getProblemType() == ProblemType.RUNTIME_EXCEPTION_CAUGHT)
+                .findFirst()
+                .orElseThrow(),
+            "IllegalArgumentException"
+        );
+    }
+
+    @Test
     void testDisjointCatchDiagnostics() throws IOException, LinterException {
         var source = StringSourceInfo.fromSourceString("Test", """
             public class Test {

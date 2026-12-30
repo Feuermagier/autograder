@@ -69,10 +69,14 @@ public class RuntimeExceptionCatchCheck extends IntegratedCheck {
 
                 CtTry ctTry = (CtTry) ctCatch.getParent();
                 for (CtTypeReference<?> type : ctCatch.getParameter().getMultiTypes()) {
+                    // a thrown and immediately caught exception is reported by ExceptionControlFlowCheck
+                    if (ExceptionControlFlowCheck.isThrownInTryBlock(ctTry, type)) {
+                        continue;
+                    }
+
                     LocalizedMessage message;
                     if (TypeUtil.isTypeEqualTo(type, TOO_BROAD_EXCEPTIONS)) {
-                        // a thrown and immediately caught exception is reported by ExceptionControlFlowCheck
-                        if (isRequiredToCatch(ctTry, type) || ExceptionControlFlowCheck.isThrownInTryBlock(ctTry, type)) {
+                        if (isRequiredToCatch(ctTry, type)) {
                             continue;
                         }
 
