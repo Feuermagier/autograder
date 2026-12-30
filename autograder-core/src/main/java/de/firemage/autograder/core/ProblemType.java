@@ -856,6 +856,12 @@ public enum ProblemType implements AbstractProblemType {
     REDUNDANT_NEGATION,
 
     /**
+     * Reports code like while (true) { if (done) { break; } ... } that could use while (!done) instead.
+     */
+    @HasFalsePositives
+    REDUNDANT_LOOP_CONTROL,
+
+    /**
      * Reports code like a = a + 1 instead of a += 1.
      */
     USE_OPERATOR_ASSIGNMENT,
