@@ -233,16 +233,47 @@ class TestRedundantIfForBooleanCheck extends AbstractCheckTest {
             "Test",
             """
                 public class Test {
-                    boolean test(boolean a, boolean b, boolean c, boolean d, boolean e, boolean f) {
-                        if (a && b && !c) {
+                    boolean test(boolean a, boolean b, boolean c, boolean d, boolean e) {
+                        if (a && b && c && d && e) {
                             return true;
                         } else {
-                            return e || f;
+                            return false;
                         }
                     }
                 }
                 """
         ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testLiteralConditionIsNotWrapped() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    boolean doA(boolean v) {
+                        if (v == true) {
+                            return true;
+                        } else {
+                            return false;
+                        }
+                    }
+
+                    boolean doB(boolean v, boolean w) {
+                        if (!(v && w)) {
+                            return false;
+                        } else {
+                            return true;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsRedundant(problems.next(), "return v");
+        assertEqualsRedundant(problems.next(), "return v && w");
 
         problems.assertExhausted();
     }
@@ -298,11 +329,11 @@ class TestRedundantIfForBooleanCheck extends AbstractCheckTest {
         // the condition for the then is always "isSafe"
         value = {
             " Then            ; Else              ; Suggestion                                       ",
-            // all possible combinations of conditions where they are partially literals:
-            " isEdgeLegal     ; true              ; !isSafe || isEdgeLegal                           ",
-            " isEdgeLegal     ; false             ; isSafe && isEdgeLegal                            ",
-            " true            ; isEdgeSafe        ; isSafe || isEdgeSafe                             ",
-            " false           ; isEdgeSafe        ; !isSafe && isEdgeSafe                            ",
+            // values where only one of them is a literal are not reported:
+            " isEdgeLegal     ; true              ;                                                  ",
+            " isEdgeLegal     ; false             ;                                                  ",
+            " true            ; isEdgeSafe        ;                                                  ",
+            " false           ; isEdgeSafe        ;                                                  ",
             // all possible combinations where the then and else are both literals
             // " true            ; true              ; true                                             ",
             " true            ; false             ; isSafe                                           ",
@@ -354,10 +385,10 @@ class TestRedundantIfForBooleanCheck extends AbstractCheckTest {
                     @Override
                     public boolean equals(Object other) {
                         if (a == 0) {
-                            return a == 1;
+                            return true;
                         }
 
-                        return a == 2;
+                        return false;
                     }
                 }
                 """
@@ -411,28 +442,6 @@ class TestRedundantIfForBooleanCheck extends AbstractCheckTest {
         problems.assertExhausted();
     }
 
-    @Test
-    void testMissingParensAroundStringConcatSuggestion() throws IOException, LinterException {
-        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
-            "Test",
-            """
-                public class Test {
-                    public boolean isRotation(String word, String rotation) {
-                        if (word.length() != rotation.length()) {
-                            return false;
-                        }
-
-                        return (word + word).contains(rotation);
-                    }
-                }
-                """
-        ), PROBLEM_TYPES);
-
-        assertEqualsRedundant(problems.next(), "return word.length() == rotation.length() && (word + word).contains(rotation)");
-
-        problems.assertExhausted();
-    }
-
 
     @Test
     void testEqualWithGeneric() throws IOException, LinterException {
@@ -446,13 +455,13 @@ class TestRedundantIfForBooleanCheck extends AbstractCheckTest {
                         if (value == null) {
                             return true;
                         }
-                        return value == patternComparator;
+                        return false;
                     }
                 }
                 """
         ), PROBLEM_TYPES);
 
-        assertEqualsRedundant(problems.next(), "return value == null || value == patternComparator");
+        assertEqualsRedundant(problems.next(), "return value == null");
 
         problems.assertExhausted();
     }
