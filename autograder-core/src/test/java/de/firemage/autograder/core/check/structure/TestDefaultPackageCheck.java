@@ -61,6 +61,37 @@ class TestDefaultPackageCheck extends AbstractCheckTest {
     }
 
     @Test
+    void testCompactSourceFileIsIgnored() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+            void main() {
+                System.out.println("Hello World!");
+            }
+            """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCompactSourceFileNextToClass() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                Map.entry("Main", """
+                void main() {
+                    System.out.println("Hello World!");
+                }
+                """),
+                dummySourceEntry("", "Hello")
+            )
+        ), PROBLEM_TYPES);
+
+        assertEqualsDefaultPackageUsed(problems.next(), "Hello:L1");
+        problems.assertExhausted();
+    }
+
+    @Test
     void testNoDefaultPackageUsed() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
             Map.ofEntries(
