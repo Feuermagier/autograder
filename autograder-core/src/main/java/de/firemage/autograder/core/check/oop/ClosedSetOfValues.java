@@ -20,6 +20,7 @@ import spoon.reflect.code.CtNewArray;
 import spoon.reflect.code.CtReturn;
 import spoon.reflect.code.CtSwitch;
 import spoon.reflect.code.CtSwitchExpression;
+import spoon.reflect.declaration.CtExecutable;
 import spoon.reflect.declaration.CtField;
 import spoon.reflect.declaration.CtMethod;
 import spoon.reflect.reference.CtTypeReference;
@@ -165,7 +166,11 @@ public class ClosedSetOfValues extends IntegratedCheck {
             return;
         }
 
-        List<CtReturn<?>> ctReturns = ctMethod.getElements(new TypeFilter<>(CtReturn.class));
+        List<CtReturn<?>> allReturns = ctMethod.getElements(new TypeFilter<>(CtReturn.class));
+        // returns in lambdas and anonymous classes do not return from this method
+        List<CtReturn<?>> ctReturns = allReturns.stream()
+            .filter(ctReturn -> ctReturn.getParent(CtExecutable.class) == ctMethod)
+            .toList();
 
         List<CtLiteral<?>> literals = getFiniteSet(ctReturns
             .stream()

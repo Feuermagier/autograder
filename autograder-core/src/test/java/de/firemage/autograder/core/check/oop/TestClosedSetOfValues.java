@@ -588,6 +588,119 @@ class TestClosedSetOfValues extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testVoidReturnInLambda() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public String getDayOfWeek(int day) { /*# not ok #*/
+                        Runnable logger = () -> {
+                            if (day < 0) {
+                                return;
+                            }
+                            System.out.println("Day: " + day);
+                        };
+                        logger.run();
+
+                        if (day == 1) {
+                            return "monday";
+                        }
+
+                        if (day == 2) {
+                            return "tuesday";
+                        }
+
+                        if (day == 3) {
+                            return "wednesday";
+                        }
+
+                        throw new IllegalArgumentException("Invalid day: " + day);
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertClosedSetMethod(problems.next(), "\"monday\", \"tuesday\", \"wednesday\"");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testValuesOfLambdaNotCounted() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.function.Supplier;
+
+                public class Test {
+                    public String getDayOfWeek(int day) { /*# not ok #*/
+                        Supplier<String> weekend = () -> {
+                            if (day == 1) {
+                                return "saturday";
+                            }
+
+                            return "sunday";
+                        };
+
+                        if (day == 1) {
+                            return "monday";
+                        }
+
+                        if (day == 2) {
+                            return "tuesday";
+                        }
+
+                        return "wednesday";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertClosedSetMethod(problems.next(), "\"monday\", \"tuesday\", \"wednesday\"");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testValuesOfAnonymousClassNotCounted() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.function.Supplier;
+
+                public class Test {
+                    public String getDayOfWeek(int day) { /*# not ok #*/
+                        Supplier<String> weekend = new Supplier<String>() {
+                            @Override
+                            public String get() {
+                                if (day == 1) {
+                                    return "saturday";
+                                }
+
+                                return "sunday";
+                            }
+                        };
+
+                        if (day == 1) {
+                            return "monday";
+                        }
+
+                        if (day == 2) {
+                            return "tuesday";
+                        }
+
+                        return "wednesday";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertClosedSetMethod(problems.next(), "\"monday\", \"tuesday\", \"wednesday\"");
+
+        problems.assertExhausted();
+    }
 }
 
 
