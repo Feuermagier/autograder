@@ -79,6 +79,45 @@ class TestNumberFormatExceptionIgnored extends AbstractCheckTest {
     }
 
     @Test
+    void testHandlesSupertypeOfException() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    private void catcher() {
+                        try {
+                            Integer.parseInt("123");
+                        } catch (IllegalArgumentException e) {
+                            System.out.println("Error");
+                        }
+                    }
+
+                    private void multiCatcher() {
+                        try {
+                            Integer.parseInt("123");
+                        } catch (IllegalStateException | NumberFormatException e) {
+                            System.out.println("Error");
+                        }
+                    }
+
+                    private void unrelatedCatcher() {
+                        try {
+                            Integer.parseInt("123");
+                        } catch (IllegalStateException e) {
+                            System.out.println("Error");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        var problem = problems.next();
+        assertEqualsIgnored(problem);
+        assertEquals(20, problem.getPosition().startLine());
+        problems.assertExhausted();
+    }
+
+    @Test
     void testNoExceptionHandling() throws IOException, LinterException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Main",
