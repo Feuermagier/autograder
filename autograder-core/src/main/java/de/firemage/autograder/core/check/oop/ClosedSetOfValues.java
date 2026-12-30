@@ -14,6 +14,7 @@ import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.reflect.code.CtAbstractSwitch;
 import spoon.reflect.code.CtCase;
 import spoon.reflect.code.CtExpression;
+import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtLiteral;
 import spoon.reflect.code.CtLocalVariable;
 import spoon.reflect.code.CtNewArray;
@@ -66,15 +67,31 @@ public class ClosedSetOfValues extends IntegratedCheck {
         return false;
     }
 
+    // each constant already belongs to its own class, so an enum does not fit these values
+    private static boolean usesOwnClassConstantForEachCase(List<? extends CtExpression<?>> caseExpressions) {
+        return caseExpressions.stream()
+            .filter(expression -> expression instanceof CtFieldRead<?>)
+            .map(expression -> ((CtFieldRead<?>) expression).getVariable().getDeclaringType())
+            .distinct()
+            .count() == caseExpressions.size();
+    }
+
     @SuppressWarnings("unchecked")
     private static Set<CtLiteral<?>> getDistinctElementsFromSwitch(CtAbstractSwitch<?> ctSwitch) {
-        List<? extends CtExpression<?>> elements = ctSwitch.getCases()
+        List<? extends CtExpression<?>> caseExpressions = ctSwitch.getCases()
             .stream()
-            .flatMap((CtCase<?> e) -> e.getCaseExpressions().stream())
+            .flatMap((CtCase<?> ctCase) -> ctCase.getCaseExpressions().stream())
+            .toList();
+
+        if (usesOwnClassConstantForEachCase(caseExpressions)) {
+            return Set.of();
+        }
+
+        List<? extends CtExpression<?>> elements = caseExpressions.stream()
             .map(ExpressionUtil::resolveCtExpression)
             .toList();
 
-        if (elements.stream().anyMatch(e -> !(e instanceof CtLiteral<?>))) {
+        if (elements.stream().anyMatch(element -> !(element instanceof CtLiteral<?>))) {
             return Set.of();
         }
 

@@ -701,6 +701,105 @@ class TestClosedSetOfValues extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testSwitchOverConstantsOfDifferentClasses() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                Map.entry(
+                    "Tile",
+                    """
+                    public class Tile {
+                        public static final char OBSTACLE_REPRESENTATION = 'O';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "PathTile",
+                    """
+                    public class PathTile extends Tile {
+                        public static final char REPRESENTATION = 'P';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "ForestTile",
+                    """
+                    public class ForestTile extends Tile {
+                        public static final char REPRESENTATION = 'F';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "Test",
+                    """
+                        public class Test {
+                            public static Tile create(char repr) {
+                                return switch (Character.toUpperCase(repr)) {
+                                    case PathTile.REPRESENTATION -> {
+                                        System.out.println("path");
+                                        yield new PathTile();
+                                    }
+                                    case Tile.OBSTACLE_REPRESENTATION -> new Tile();
+                                    case ForestTile.REPRESENTATION -> new ForestTile();
+                                    default -> null;
+                                };
+                            }
+                        }
+                        """
+                )
+            )
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testSwitchOverConstantsOfOneClassAndAnotherClass() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                Map.entry(
+                    "Tile",
+                    """
+                    public class Tile {
+                        public static final char PATH = 'P';
+                        public static final char FOREST = 'F';
+                        public static final char TARGET = 'T';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "Obstacle",
+                    """
+                    public class Obstacle {
+                        public static final char REPRESENTATION = 'O';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "Test",
+                    """
+                        public class Test {
+                            public static String name(char repr) {
+                                return switch (repr) {
+                                    case Tile.PATH -> {
+                                        System.out.println("path");
+                                        yield "path";
+                                    }
+                                    case Tile.FOREST -> "forest";
+                                    case Tile.TARGET -> "target";
+                                    case Obstacle.REPRESENTATION -> "obstacle";
+                                    default -> null;
+                                };
+                            }
+                        }
+                        """
+                )
+            )
+        ), PROBLEM_TYPES);
+
+        assertClosedSetSwitch(problems.next(), "'P', 'F', 'T', 'O'");
+
+        problems.assertExhausted();
+    }
 }
-
-
