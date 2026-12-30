@@ -34,7 +34,6 @@ public class PhysicalFileObject implements CompilationUnit, JavaFileObject {
 
     @Override
     public String getName() {
-        // NOTE: PMD relies on this method to return something that looks like a path
         return this.path().toString();
     }
 

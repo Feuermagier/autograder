@@ -18,7 +18,6 @@ import spoon.SpoonAPI;
 import spoon.reflect.CtModel;
 import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.code.CtExpression;
-import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLiteral;
 import spoon.reflect.declaration.CtType;
 
@@ -64,10 +63,8 @@ class TestLocalizedStrings {
         "status-compiling",
         "status-compiling",
         "status-spotbugs",
-        "status-pmd",
         "status-model",
         "status-integrated",
-        "linter-pmd",
         "linter-integrated",
         "duplicate-code",
         "status-error-prone",
@@ -117,23 +114,6 @@ class TestLocalizedStrings {
                 .map(ctElement -> resolveKey(ctModel, ((CtConstructorCall<?>) ctElement).getArguments()))
                 .list()
             );
-
-            // add XPath rules
-            result.addAll(ctType.filterChildren(ctElement -> ctElement instanceof CtInvocation<?> ctInvocation
-                    && ctInvocation.getExecutable().getSimpleName().equals("createXPathRule")
-                )
-                .map(ctElement -> ((CtInvocation<?>) ctElement).getArguments().get(1))
-                .map(key -> resolveKey(ctModel, List.of((CtExpression<?>) key)))
-                .list());
-
-            // PMD Rule#setMessage(String) calls
-            result.addAll(ctType.filterChildren(ctElement -> ctElement instanceof CtInvocation<?> ctInvocation
-                    && ctInvocation.getExecutable().getSimpleName().equals("setMessage")
-                    && TypeUtil.isTypeEqualTo(ctInvocation.getTarget().getType(), net.sourceforge.pmd.lang.rule.Rule.class)
-                )
-                .map(ctElement -> ((CtInvocation<?>) ctElement).getArguments().get(0))
-                .map(key -> resolveKey(ctModel, List.of((CtExpression<?>) key)))
-                .list());
         }
 
         result.addAll(ALWAYS_USED_KEYS);

@@ -24,7 +24,7 @@ java -jar autograder-cmd.jar C:\path\to\config.yml -s C:\path\to\submission\prog
 
 ### Additional information
 
-The code is mostly analyzed through spoon, but PMD, CPD, SpotBugs and error-prone are supported as well.
+The code is mostly analyzed through spoon, but CPD, SpotBugs and error-prone are supported as well.
 Implemented checks can be found in the [checks directory](autograder-core/src/main/java/de/firemage/autograder/core/check).
 
 The [sample_config.yaml](sample_config.yaml) contains all available checks.
@@ -45,14 +45,12 @@ This makes sure that all possible code paths are executed.
 
 ### Development
 As of now, the following tools can be used in checks:
-* PMD XPath expressions to query the source code. 
 * A model of the source code built with [Spoon](https://github.com/INRIA/spoon). Most non-trivial checks use this model.
 * An (unstructured) list of events generated during the test runs.
 * A dependency graph between classes of the source code, built with [JGraphT](https://jgrapht.org/).
 * (not yet implemented) A full static dataflow analysis built with [Soot](https://github.com/soot-oss/soot) and [Heros](https://github.com/Sable/heros).
 
-All checks except the PMD-based checks must inherit from PMD-based tests must inherit from [IntegratedCheck](autograder-core/src/main/java/de/firemage/autograder/core/integrated/IntegratedCheck.java).
-PMD-based checks must inherit from [PMDCheck](autograder-core/src/main/java/de/firemage/autograder/core/pmd/PMDCheck.java).
+All checks except the error-prone-based checks must inherit from [IntegratedCheck](autograder-core/src/main/java/de/firemage/autograder/core/integrated/IntegratedCheck.java).
 
 If you change the executor or the agent, run `mvn compile` for all so that the jar files in [autograder-core resources](autograder-core) get updated.
 

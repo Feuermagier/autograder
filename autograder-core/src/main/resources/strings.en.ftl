@@ -1,13 +1,11 @@
 # Statuses
 status-compiling = Compiling
 status-spotbugs = Running SpotBugs
-status-pmd = Running PMD
 status-error-prone = Running error-prone
 status-model = Building the code model
 status-integrated = Running integrated analysis
 
 # Linters
-linter-pmd = PMD
 linter-integrated = Integrated Analysis
 linter-error-prone = error-prone
 
