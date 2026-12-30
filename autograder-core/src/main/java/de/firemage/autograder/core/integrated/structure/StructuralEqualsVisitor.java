@@ -5,6 +5,7 @@ import de.firemage.autograder.core.integrated.VariableUtil;
 import de.firemage.autograder.core.integrated.CoreUtil;
 import spoon.reflect.code.CtCatchVariable;
 import spoon.reflect.code.CtExpression;
+import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLocalVariable;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.declaration.CtElement;
@@ -47,7 +48,9 @@ public final class StructuralEqualsVisitor extends EqualsVisitor {
                 return ctVariable instanceof CtParameter<?> ctParameter && VariableUtil.isEffectivelyFinal(ctParameter);
             }
 
-            return false;
+            // Static calls are allowed even if their result might change, to still find the duplicate code around them.
+            // Their arguments have already been checked.
+            return e instanceof CtInvocation<?> ctInvocation && ctInvocation.getExecutable().isStatic();
         });
     };
 

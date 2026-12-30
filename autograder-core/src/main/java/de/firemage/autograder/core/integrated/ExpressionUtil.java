@@ -7,6 +7,7 @@ import de.firemage.autograder.core.integrated.evaluator.fold.InlineVariableRead;
 import de.firemage.autograder.core.integrated.evaluator.fold.RemoveRedundantCasts;
 import spoon.reflect.CtModel;
 import spoon.reflect.code.BinaryOperatorKind;
+import spoon.reflect.code.CtAbstractInvocation;
 import spoon.reflect.code.CtBinaryOperator;
 import spoon.reflect.code.CtConditional;
 import spoon.reflect.code.CtExpression;
@@ -32,13 +33,39 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
-import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 public final class ExpressionUtil {
+    // Types whose static methods have no side effect and return an equal value that can not be modified for the
+    // same arguments. The value of each type lists its methods which do not.
+    // A test ensures that no type of java.lang, java.util and the sub packages function, regex and stream is forgotten.
+    static final Map<Class<?>, Set<String>> TYPES_WITH_CONSTANT_STATIC_METHODS = Map.ofEntries(
+        Map.entry(String.class, Set.of()),
+        Map.entry(Character.class, Set.of("toChars")),
+        Map.entry(Boolean.class, Set.of("getBoolean")),
+        Map.entry(Byte.class, Set.of()),
+        Map.entry(Short.class, Set.of()),
+        Map.entry(Integer.class, Set.of("getInteger")),
+        Map.entry(Long.class, Set.of("getLong")),
+        Map.entry(Float.class, Set.of()),
+        Map.entry(Double.class, Set.of()),
+        Map.entry(Math.class, Set.of("random")),
+        Map.entry(List.class, Set.of()),
+        Map.entry(Set.class, Set.of()),
+        Map.entry(Map.class, Set.of()),
+        Map.entry(Map.Entry.class, Set.of()),
+        Map.entry(Optional.class, Set.of()),
+        Map.entry(OptionalInt.class, Set.of()),
+        Map.entry(OptionalLong.class, Set.of()),
+        Map.entry(OptionalDouble.class, Set.of())
+    );
+
     private ExpressionUtil() {
     }
 
@@ -648,18 +675,18 @@ public final class ExpressionUtil {
                 //
                 // and these are the relevant ones:
                 // - CtLiteral
-                // - CtUnaryOperator
+                // - CtUnaryOperator (increment and decrement are not constant, because their operand is a write)
                 // - CtBinaryOperator
                 // - CtFieldRead (if the field itself is static and final)
-                // - CtInvocation (if the method is static and all arguments are constant expressions)
+                // - CtInvocation (if the method is static, known to be constant and all arguments are constant expressions)
                 // - CtTextBlock
                 // - CtConditional (ternary operator)
                 // - CtTypeAccess
 
                 if (CoreUtil.isInstanceOfAny(
                     expression,
+                    CtUnaryOperator.class,
                     CtBinaryOperator.class,
-                    UnaryOperator.class,
                     CtTextBlock.class,
                     CtConditional.class,
                     CtTypeAccess.class,
@@ -669,7 +696,7 @@ public final class ExpressionUtil {
                     return;
                 }
 
-                if (expression instanceof CtInvocation<?> ctInvocation && ctInvocation.getExecutable().isStatic()) {
+                if (expression instanceof CtInvocation<?> ctInvocation && ExpressionUtil.isConstantStaticCall(ctInvocation)) {
                     // the arguments and target of the invocation have already been visited and all of them work in a constant context
                     // -> the invocation would work in a constant context as well
                     this.isConstant = true;
@@ -693,6 +720,15 @@ public final class ExpressionUtil {
         expr.accept(visitor);
 
         return visitor.isConstant;
+    }
+
+    private static boolean isConstantStaticCall(CtAbstractInvocation<?> ctInvocation) {
+        CtExecutableReference<?> executable = ctInvocation.getExecutable();
+
+        return executable.isStatic() && TYPES_WITH_CONSTANT_STATIC_METHODS.entrySet()
+            .stream()
+            .anyMatch(entry -> TypeUtil.isTypeEqualTo(executable.getDeclaringType(), entry.getKey())
+                && !entry.getValue().contains(executable.getSimpleName()));
     }
 
     private static boolean isEnumValue(CtExpression<?> ctExpression) {

@@ -205,6 +205,105 @@ class TestUseArraysFill extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testAssignedStaticCall() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.util.Arrays;
+
+                public class Main {
+                    private static int counter = 0;
+
+                    private static int nextId() {
+                        return counter++;
+                    }
+
+                    public static void init(double[] a, int[] b, int value) {
+                        for (int i = 0; i < a.length; i++) {
+                            a[i] = Math.random();
+                        }
+
+                        for (int i = 0; i < b.length; i++) {
+                            b[i] = nextId();
+                        }
+
+                        for (int i = 0; i < b.length; i++) {
+                            b[i] = value++;
+                        }
+
+                        for (int i = 0; i < a.length; i++) {
+                            a[i] = Math.sqrt(2);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "Arrays.fill(a, Math.sqrt(2))");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testAssignedUnaryOperator() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.util.Arrays;
+
+                public class Main {
+                    public static void init(int[] array) {
+                        for (int i = 0; i < array.length; i++) {
+                            array[i] = -1;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "Arrays.fill(array, -1)");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testAssignedJdkCall() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.util.Arrays;
+                import java.util.List;
+                import java.util.Map;
+
+                public class Main {
+                    public static void init(String[] a, Object[] b, char[][] c, Object[] d) {
+                        for (int i = 0; i < a.length; i++) {
+                            a[i] = String.valueOf(1);
+                        }
+
+                        for (int i = 0; i < b.length; i++) {
+                            b[i] = List.of(1, 2);
+                        }
+
+                        for (int i = 0; i < c.length; i++) {
+                            c[i] = Character.toChars(65);
+                        }
+
+                        for (int i = 0; i < b.length; i++) {
+                            b[i] = Arrays.asList(1);
+                        }
+
+                        for (int i = 0; i < d.length; i++) {
+                            d[i] = Map.Entry.comparingByKey();
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "Arrays.fill(a, String.valueOf(1))");
+        assertEqualsReimplementation(problems.next(), "Arrays.fill(b, List.of(1, 2))");
+        assertEqualsReimplementation(problems.next(), "Arrays.fill(d, Map.Entry.comparingByKey())");
+        problems.assertExhausted();
+    }
 }
-
-

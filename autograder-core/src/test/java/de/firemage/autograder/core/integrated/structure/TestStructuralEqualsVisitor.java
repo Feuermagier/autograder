@@ -120,6 +120,8 @@ class TestStructuralEqualsVisitor {
         value = {
             " Arguments           | Left                                        | Right                                       | Mismatch  ",
             " char i, int key     | char res = (char) (((i - 65 + (26 - key)) % 26) + 65);  | char res = (char) (((i - 65 + key) % 26) + 65);  |       ",
+            " double x            | double r = x + Math.random()                            | double r = x + 1.0                              |       ",
+            " int x               | int r = x + -1                                          | int r = x + 2                                   |       ",
         }
     )
     void testBinaryOperatorConstExpr(String arguments, String left, String right, String mismatch) {

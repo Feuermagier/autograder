@@ -238,6 +238,75 @@ class TestSequentialAddAll extends AbstractCheckTest {
         assertEqualsReimplementation(problems.next(), "GodCard", List.of("GodCard.APOLLO", "GodCard.ARTEMIS", "GodCard.ATHENA", "GodCard.ATLAS", "GodCard.DEMETER", "GodCard.HERMES", "GodCard.HERMES"), "availableCards");
         problems.assertExhausted();
     }
+
+    @Test
+    void testListAddOwnStaticCall() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    private static int counter = 0;
+
+                    private static int nextId() {
+                        return counter++;
+                    }
+
+                    public void foo(List<Integer> list) {
+                        list.add(nextId());
+                        list.add(nextId());
+                        list.add(nextId());
+                        list.add(nextId());
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddMathCall() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<Integer> list) {
+                        list.add(Math.abs(1));
+                        list.add(Math.abs(2));
+                        list.add(Math.max(1, 2));
+                        list.add(Math.min(1, 2));
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEquals(ProblemType.SEQUENTIAL_ADD_ALL, problems.next().getProblemType());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddNegativeLiterals() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<Integer> list) {
+                        list.add(-1);
+                        list.add(-2);
+                        list.add(-3);
+                        list.add(-4);
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEquals(ProblemType.SEQUENTIAL_ADD_ALL, problems.next().getProblemType());
+        problems.assertExhausted();
+    }
 }
-
-
