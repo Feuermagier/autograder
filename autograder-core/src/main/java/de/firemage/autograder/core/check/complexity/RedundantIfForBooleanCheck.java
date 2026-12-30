@@ -23,6 +23,7 @@ import spoon.reflect.code.CtBlock;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtIf;
 import spoon.reflect.code.CtLiteral;
+import spoon.reflect.code.CtOperatorAssignment;
 import spoon.reflect.code.CtReturn;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.declaration.CtMethod;
@@ -55,6 +56,9 @@ public class RedundantIfForBooleanCheck extends IntegratedCheck {
         if (thenEffect == null
             || elseEffect == null
             || !thenEffect.isSameEffect(elseEffect)
+            // a &= b depends on the old value, so it is not a plain assignment
+            || thenStmt instanceof CtOperatorAssignment<?, ?>
+            || elseStmt instanceof CtOperatorAssignment<?, ?>
             || !(thenStmt instanceof CtReturn<?>) && !(thenStmt instanceof CtAssignment<?, ?>)
             || thenEffect.value().isEmpty()
             || elseEffect.value().isEmpty()) {

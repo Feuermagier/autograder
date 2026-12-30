@@ -146,6 +146,35 @@ class TestMathReimplementation extends AbstractCheckTest {
     }
 
     @Test
+    void testMaxMinCompoundAssignmentIsIgnored() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    public static int then(int a, int b) {
+                        if (a < b) {
+                            a += b;
+                        }
+                        return a;
+                    }
+
+                    public static int otherwise(int a, int b) {
+                        int m = 0;
+                        if (a < b) {
+                            m = b;
+                        } else {
+                            m += a;
+                        }
+                        return m;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
     void testMaxChangedAssignment() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Main",

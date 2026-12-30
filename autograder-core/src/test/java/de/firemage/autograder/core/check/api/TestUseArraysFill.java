@@ -155,6 +155,26 @@ class TestUseArraysFill extends AbstractCheckTest {
 
 
     @Test
+    void testCompoundAssignmentIsIgnored() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.util.Arrays;
+
+                public class Main {
+                    public static void add(int[] array) {
+                        for (int i = 0; i < array.length; i++) {
+                            array[i] += 1;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
     void testAssignedInvocation() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
             Map.ofEntries(

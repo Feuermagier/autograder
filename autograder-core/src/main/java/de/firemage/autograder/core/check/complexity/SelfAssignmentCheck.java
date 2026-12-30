@@ -11,6 +11,7 @@ import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtFieldAccess;
 import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtFieldWrite;
+import spoon.reflect.code.CtOperatorAssignment;
 import spoon.reflect.code.CtSuperAccess;
 import spoon.reflect.code.CtThisAccess;
 import spoon.reflect.code.CtVariableRead;
@@ -101,8 +102,10 @@ public class SelfAssignmentCheck extends IntegratedCheck {
                 CtExpression<?> lhs = assignment.getAssigned();
                 CtExpression<?> rhs = assignment.getAssignment();
 
+                // a += a is not a self-assignment, it doubles the value
                 if (!(rhs instanceof CtVariableRead<?> read) ||
-                    !(lhs instanceof CtVariableWrite<?> write)) {
+                    !(lhs instanceof CtVariableWrite<?> write) ||
+                    assignment instanceof CtOperatorAssignment<?, ?>) {
                     return;
                 }
 

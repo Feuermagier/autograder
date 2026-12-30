@@ -18,6 +18,7 @@ import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtIf;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLiteral;
+import spoon.reflect.code.CtOperatorAssignment;
 import spoon.reflect.code.CtReturn;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtTypeAccess;
@@ -232,6 +233,7 @@ public class MathReimplementation extends IntegratedCheck {
         }
 
         if (!(thenBlock.getFirst() instanceof CtAssignment<?, ?> thenAssignment)
+            || thenAssignment instanceof CtOperatorAssignment<?, ?>
             || !(thenAssignment.getAssigned() instanceof CtVariableWrite<?> ctVariableWrite)
             || !(ctIf.getCondition() instanceof CtBinaryOperator<Boolean> ctBinaryOperator)
             || (!maxOperators.contains(ctBinaryOperator.getKind()) && !minOperators.contains(ctBinaryOperator.getKind()))) {
@@ -251,6 +253,7 @@ public class MathReimplementation extends IntegratedCheck {
             List<CtStatement> elseBlock = StatementUtil.getEffectiveStatements(ctIf.getElseStatement());
             if (elseBlock.size() != 1
                 || !(elseBlock.get(0) instanceof CtAssignment<?,?> elseAssignment)
+                || elseAssignment instanceof CtOperatorAssignment<?, ?>
                 || !(elseAssignment.getAssigned() instanceof CtVariableAccess<?> elseAccess)
                 // ensure that the else block assigns to the same variable
                 || !elseAccess.getVariable().equals(assignedVariable)) {
