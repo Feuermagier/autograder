@@ -17,6 +17,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TestRuntimeExceptionCatchCheck extends AbstractCheckTest {
+    private static final List<ProblemType> PROBLEM_TYPES = List.of(ProblemType.RUNTIME_EXCEPTION_CAUGHT);
+
+    private void assertEqualsRuntimeException(Problem problem, String exception) {
+        assertEquals(
+            this.linter.translateMessage(new LocalizedMessage(
+                "runtime-exception-caught", Map.of("exception", exception)
+            )),
+            this.linter.translateMessage(problem.getExplanation())
+        );
+    }
+
     @Test
     void testDisjointCatchDiagnostics() throws IOException, LinterException {
         var source = StringSourceInfo.fromSourceString("Test", """
@@ -75,10 +86,115 @@ class TestRuntimeExceptionCatchCheck extends AbstractCheckTest {
         assertEquals(this.linter.translateMessage(new LocalizedMessage(
             "exception-controlflow-should-not-be-caught", Map.of("exception", "NullPointerException")
         )), this.linter.translateMessage(specific.getExplanation()));
-        assertEquals(this.linter.translateMessage(new LocalizedMessage(
-            "runtime-exception-caught", Map.of("exception", "IllegalStateException")
-        )), this.linter.translateMessage(generic.getExplanation()));
+        assertEqualsRuntimeException(generic, "IllegalStateException");
         assertEquals(specific.getPosition().startLine(), generic.getPosition().startLine());
         assertTrue(specific.getPosition().endColumn() < generic.getPosition().startColumn());
+    }
+
+    @Test
+    void testRuntimeExceptionIsReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test() {
+                    try {
+                        System.out.println("Hi");
+                    } catch (RuntimeException exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+            """), PROBLEM_TYPES);
+
+        assertEqualsRuntimeException(problems.next(), "RuntimeException");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testOwnRuntimeExceptionIsReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test() {
+                    try {
+                        System.out.println("Hi");
+                    } catch (TextException exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+
+            class TextException extends RuntimeException {}
+            """), PROBLEM_TYPES);
+
+        assertEqualsRuntimeException(problems.next(), "TextException");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testNumberFormatExceptionIsNotReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test(String text) {
+                    try {
+                        Integer.parseInt(text);
+                    } catch (NumberFormatException exception) {
+                        System.out.println(exception);
+                    } catch (IllegalArgumentException exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+            """), PROBLEM_TYPES);
+
+        assertEqualsRuntimeException(problems.next(), "IllegalArgumentException");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testOwnCheckedExceptionIsNotReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test() {
+                    try {
+                        foo();
+                    } catch (TextException exception) {
+                        System.out.println(exception);
+                    }
+                }
+
+                void foo() throws TextException {}
+            }
+
+            class TextException extends Exception {}
+            """), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    // See: https://github.com/Feuermagier/autograder/issues/192
+    void testCatchThatOnlyThrowsIsNotReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                enum Fruit {
+                    APPLE, PINEAPPLE
+                }
+
+                static class ParserException extends Exception {
+                    ParserException(Throwable cause) {
+                        super("failed to parse input", cause);
+                    }
+                }
+
+                static Fruit fromString(String string) throws ParserException {
+                    try {
+                        return Fruit.valueOf(string.toUpperCase());
+                    } catch (IllegalArgumentException exception) {
+                        throw new ParserException(exception);
+                    }
+                }
+            }
+            """), PROBLEM_TYPES);
+
+        problems.assertExhausted();
     }
 }
