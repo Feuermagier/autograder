@@ -487,8 +487,7 @@ public enum ProblemType implements AbstractProblemType {
     /**
      * Reports code where the type parameter of a generic class are omitted. For example new ArrayList() instead of new ArrayList<String>().
      * <br>
-     * This check likely has false-positives, because of the way spoon works. It also does not work with arrays {@link java.util.ArrayList[]},
-     * because of the way spoon represents them.
+     * This check likely has false-positives, because of the way spoon works.
      */
     @HasFalsePositives
     DO_NOT_USE_RAW_TYPES,
