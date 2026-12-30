@@ -3,10 +3,12 @@ package de.firemage.autograder.core.integrated;
 import spoon.reflect.declaration.CtType;
 import spoon.reflect.declaration.CtTypeInformation;
 import spoon.reflect.declaration.CtTypeMember;
+import spoon.reflect.declaration.CtTypeParameter;
 import spoon.reflect.factory.TypeFactory;
 import spoon.reflect.reference.CtFieldReference;
 import spoon.reflect.reference.CtTypeParameterReference;
 import spoon.reflect.reference.CtTypeReference;
+import spoon.support.adaption.TypeAdaptor;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -15,6 +17,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.NoSuchElementException;
 
 /**
@@ -142,6 +145,42 @@ public final class TypeUtil {
         }
 
         return UsesFinder.isSubtypeOf(ctTypeReference.getTypeDeclaration(), expectedType);
+    }
+
+    /**
+     * Checks if the type passes its type parameters unchanged and in the same order to the super type.
+     * The type arguments of the references are ignored.
+     * <p>
+     * For example, this is true for {@code HashMap<K, V>} and {@code Map<K, V>}, but not for
+     * {@code class Example<T> implements List<String>} and {@code List<E>}.
+     *
+     * @param type the type to check
+     * @param superType the type itself or one of its super types
+     * @return true if both have the same type parameters, false if not or if it can not be determined
+     */
+    public static boolean hasSameTypeParameters(CtTypeReference<?> type, CtTypeReference<?> superType) {
+        CtType<?> declaration = type.getTypeDeclaration();
+        CtType<?> superDeclaration = superType.getTypeDeclaration();
+        // the declaration is null if the type is not in the classpath
+        if (declaration == null || superDeclaration == null) {
+            return false;
+        }
+
+        List<CtTypeParameter> parameters = declaration.getFormalCtTypeParameters();
+        List<CtTypeParameter> superParameters = superDeclaration.getFormalCtTypeParameters();
+        if (parameters.size() != superParameters.size()) {
+            return false;
+        }
+
+        TypeAdaptor typeAdaptor = new TypeAdaptor(declaration);
+        for (int i = 0; i < parameters.size(); i++) {
+            CtTypeReference<?> adapted = typeAdaptor.adaptType(superParameters.get(i).getReference());
+            if (!TypeUtil.isTypeEqualTo(parameters.get(i).getReference(), adapted)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

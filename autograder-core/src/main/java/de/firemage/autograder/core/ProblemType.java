@@ -279,7 +279,7 @@ public enum ProblemType implements AbstractProblemType {
     /**
      * Reports code where generics are explicitly typed instead of letting the java compiler do its job; new ArrayList<String>() instead of new ArrayList<>().
      * <br>
-     * This check uses a very complicated implementation.
+     * Only reports declarations, assignments and returns where the expected type has the same type arguments.
      */
     @HasFalsePositives
     UNUSED_DIAMOND_OPERATOR,

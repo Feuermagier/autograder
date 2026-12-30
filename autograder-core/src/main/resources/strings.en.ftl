@@ -75,7 +75,7 @@ javadoc-documented-exception-not-thrown = The checked exception {$exception} is 
 todo-comment = TODOs should not be in the final submission.
 
 # Complexity
-use-diamond-operator = The types specified in '{$type}' can be remove, use '<>' instead.
+use-diamond-operator = The explicit type arguments '{$type}' can be replaced with '<>'.
 
 extends-object = Explicitly extending 'Object' is unnecessary
 

@@ -74,7 +74,7 @@ javadoc-documented-exception-not-thrown = Die Exception '{$exception}' ist im Ja
 todo-comment = TODOs sollten nicht in der finalen Abgabe vorhanden sein.
 
 # Complexity
-use-diamond-operator = Die Typen in '{$type}' können entfernt werden, schreibe stattdessen '<>'.
+use-diamond-operator = Die expliziten Typargumente '{$type}' können durch '<>' ersetzt werden.
 
 extends-object = Explizit von Object zu erben ist unnötig
 
