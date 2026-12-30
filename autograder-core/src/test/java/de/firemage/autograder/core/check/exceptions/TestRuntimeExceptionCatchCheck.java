@@ -28,6 +28,180 @@ class TestRuntimeExceptionCatchCheck extends AbstractCheckTest {
         );
     }
 
+    private void assertEqualsSupertype(Problem problem, String exception) {
+        assertEquals(
+            this.linter.translateMessage(new LocalizedMessage(
+                "exception-supertype-caught", Map.of("exception", exception)
+            )),
+            this.linter.translateMessage(problem.getExplanation())
+        );
+    }
+
+    @Test
+    void testExceptionAndThrowableAreReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test(Runnable task) {
+                    try {
+                        task.run();
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                    try {
+                        task.run();
+                    } catch (Throwable throwable) {
+                        System.out.println(throwable);
+                    }
+                }
+            }
+            """), PROBLEM_TYPES);
+
+        assertEqualsSupertype(problems.next(), "Exception");
+        assertEqualsSupertype(problems.next(), "Throwable");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testBroadCatchRequiredByCallIsNotReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            import java.util.concurrent.Callable;
+
+            public class Test {
+                void test(Callable<String> task) {
+                    try {
+                        System.out.println(task.call());
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+            """), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testBroadCatchRequiredByResourceIsNotReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test(AutoCloseable resource) {
+                    try (resource) {
+                        System.out.println("Hi");
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+            """), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testBroadCatchRequiredByInheritedCloseIsNotReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void subclass() {
+                    try (Sub resource = new Sub()) {
+                        System.out.println("Hi");
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                }
+
+                void subinterface(Resource resource) {
+                    try (resource) {
+                        System.out.println("Hi");
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                }
+
+                <T extends AutoCloseable> void typeParameter(T resource) {
+                    try (resource) {
+                        System.out.println("Hi");
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+
+            class Base implements AutoCloseable {
+                @Override
+                public void close() throws Exception {}
+            }
+
+            class Sub extends Base {}
+
+            interface Resource extends AutoCloseable {}
+            """), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testBroadCatchOfOtherTypeThanDeclaredIsReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            import java.util.Optional;
+
+            public class Test {
+                void test(Optional<String> value) {
+                    try {
+                        System.out.println(value.orElseThrow(() -> new IllegalStateException("empty")));
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+            """), PROBLEM_TYPES);
+
+        assertEqualsSupertype(problems.next(), "Exception");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testBroadCatchAroundHarmlessResourceIsReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test() {
+                    try (Resource resource = new Resource()) {
+                        System.out.println(resource);
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+
+            class Resource implements AutoCloseable {
+                @Override
+                public void close() {}
+            }
+            """), PROBLEM_TYPES);
+
+        assertEqualsSupertype(problems.next(), "Exception");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testThrownAndCaughtExceptionIsOnlyReportedOnce() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            public class Test {
+                void test(String text) {
+                    try {
+                        if (text.isEmpty()) {
+                            throw new IllegalStateException("empty");
+                        }
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+            """), List.of(ProblemType.RUNTIME_EXCEPTION_CAUGHT, ProblemType.EXCEPTION_CAUGHT_IN_SURROUNDING_BLOCK));
+
+        assertEquals(ProblemType.EXCEPTION_CAUGHT_IN_SURROUNDING_BLOCK, problems.next().getProblemType());
+        problems.assertExhausted();
+    }
+
     @Test
     void testDisjointCatchDiagnostics() throws IOException, LinterException {
         var source = StringSourceInfo.fromSourceString("Test", """

@@ -3,13 +3,23 @@ package de.firemage.autograder.core.integrated;
 import spoon.javadoc.api.elements.JavadocElement;
 import spoon.javadoc.api.parsing.JavadocParser;
 import spoon.processing.FactoryAccessor;
+import spoon.reflect.code.CtConstructorCall;
+import spoon.reflect.code.CtExecutableReferenceExpression;
+import spoon.reflect.code.CtExpression;
+import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtJavaDoc;
+import spoon.reflect.code.CtNewClass;
+import spoon.reflect.code.CtThrow;
 import spoon.reflect.cu.SourcePosition;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtExecutable;
 import spoon.reflect.declaration.CtPackage;
 import spoon.reflect.declaration.CtParameter;
+import spoon.reflect.reference.CtExecutableReference;
+import spoon.reflect.reference.CtTypeReference;
+import spoon.reflect.visitor.CtScanner;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -26,6 +36,57 @@ public final class ElementUtil {
     private ElementUtil() {
     }
 
+
+    /**
+     * Returns the types thrown by the element. These are the types of its throw statements and the types declared by
+     * the executables it uses.
+     *
+     * @param ctElement the element to search, it is included in the search
+     * @return the thrown types, which might contain duplicates
+     */
+    public static List<CtTypeReference<?>> getThrownTypes(CtElement ctElement) {
+        List<CtTypeReference<?>> thrownExceptions = new ArrayList<>();
+        ctElement.accept(new CtScanner() {
+            @Override
+            public void visitCtThrow(CtThrow ctThrow) {
+                thrownExceptions.add(ctThrow.getThrownExpression().getType());
+                super.visitCtThrow(ctThrow);
+            }
+
+            private <T> void recordExecutableReference(CtExecutableReference<?> ctExecutableReference) {
+                var executable = MethodUtil.getExecutableDeclaration(ctExecutableReference);
+                if (executable != null) {
+                    thrownExceptions.addAll(executable.getThrownTypes());
+                }
+            }
+
+            @Override
+            public <T> void visitCtInvocation(CtInvocation<T> invocation) {
+                this.recordExecutableReference(invocation.getExecutable());
+                super.visitCtInvocation(invocation);
+            }
+
+            @Override
+            public <T> void visitCtConstructorCall(CtConstructorCall<T> ctConstructorCall) {
+                this.recordExecutableReference(ctConstructorCall.getExecutable());
+                super.visitCtConstructorCall(ctConstructorCall);
+            }
+
+            @Override
+            public <T> void visitCtNewClass(CtNewClass<T> ctNewClass) {
+                this.recordExecutableReference(ctNewClass.getExecutable());
+                super.visitCtNewClass(ctNewClass);
+            }
+
+            @Override
+            public <T, E extends CtExpression<?>> void visitCtExecutableReferenceExpression(CtExecutableReferenceExpression<T, E> expression) {
+                this.recordExecutableReference(expression.getExecutable());
+                super.visitCtExecutableReferenceExpression(expression);
+            }
+        });
+
+        return thrownExceptions;
+    }
 
     public static boolean isAnyNestedOrSame(CtElement ctElement, Set<? extends CtElement> potentialParents) {
         // CtElement::hasParent will recursively call itself until it reaches the root

@@ -126,6 +126,7 @@ exception-controlflow-caught = '{$exception}' wird geworfen und im umgebenden Bl
 exception-controlflow-should-not-be-caught = '{$exception}' sollte man niemals fangen
 
 runtime-exception-caught = RuntimeException '{$exception}' sollten nicht gefangen werden
+exception-supertype-caught = '{$exception}' sollte nicht gefangen werden, da so auch Programmierfehler verdeckt werden. Fange stattdessen die konkreten Exceptions.
 
 exception-message = Eine Exception sollte immer eine Nachricht dabei haben, die erklärt was der Fehler ist und im Idealfall wie es zu dem Fehler kam.
 

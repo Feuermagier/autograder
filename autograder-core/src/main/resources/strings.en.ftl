@@ -131,6 +131,7 @@ exception-controlflow-caught = '{$exception}' thrown and immediately caught in a
 exception-controlflow-should-not-be-caught = '{$exception}' should never be caught
 
 runtime-exception-caught = RuntimeException '{$exception}' should not be caught
+exception-supertype-caught = '{$exception}' should not be caught, because this also hides programming errors. Catch the specific exceptions instead.
 
 exception-message = An exception should always have a message that explains what the problem is and ideally how it occurred.
 

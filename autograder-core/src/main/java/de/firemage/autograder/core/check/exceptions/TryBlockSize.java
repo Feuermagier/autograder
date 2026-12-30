@@ -3,27 +3,19 @@ package de.firemage.autograder.core.check.exceptions;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ElementUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
-import de.firemage.autograder.core.integrated.MethodUtil;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.CtCatch;
 import spoon.reflect.code.CtCatchVariable;
-import spoon.reflect.code.CtConstructorCall;
-import spoon.reflect.code.CtExecutableReferenceExpression;
-import spoon.reflect.code.CtExpression;
-import spoon.reflect.code.CtInvocation;
-import spoon.reflect.code.CtNewClass;
 import spoon.reflect.code.CtStatement;
-import spoon.reflect.code.CtThrow;
 import spoon.reflect.code.CtTry;
 import spoon.reflect.cu.SourcePosition;
 import spoon.reflect.declaration.CtElement;
-import spoon.reflect.reference.CtExecutableReference;
 import spoon.reflect.reference.CtTypeReference;
-import spoon.reflect.visitor.CtScanner;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,48 +27,7 @@ import java.util.function.Predicate;
 @ExecutableCheck(reportedProblems = { ProblemType.TRY_BLOCK_SIZE })
 public class TryBlockSize extends IntegratedCheck {
     private static boolean noneThrow(CtStatement ctStatement, Predicate<? super CtTypeReference<?>> isMatch) {
-        List<CtTypeReference<?>> thrownExceptions = new ArrayList<>();
-        ctStatement.accept(new CtScanner() {
-            @Override
-            public void visitCtThrow(CtThrow ctThrow) {
-                thrownExceptions.add(ctThrow.getThrownExpression().getType());
-                super.visitCtThrow(ctThrow);
-            }
-
-            private <T> void recordExecutableReference(CtExecutableReference<?> ctExecutableReference) {
-                var executable = MethodUtil.getExecutableDeclaration(ctExecutableReference);
-                if (executable != null) {
-                    thrownExceptions.addAll(executable.getThrownTypes());
-                }
-            }
-
-            @Override
-            public <T> void visitCtInvocation(CtInvocation<T> invocation) {
-                this.recordExecutableReference(invocation.getExecutable());
-                super.visitCtInvocation(invocation);
-            }
-
-            @Override
-            public <T> void visitCtConstructorCall(CtConstructorCall<T> ctConstructorCall) {
-                this.recordExecutableReference(ctConstructorCall.getExecutable());
-                super.visitCtConstructorCall(ctConstructorCall);
-            }
-
-
-            @Override
-            public <T> void visitCtNewClass(CtNewClass<T> ctNewClass) {
-                this.recordExecutableReference(ctNewClass.getExecutable());
-                super.visitCtNewClass(ctNewClass);
-            }
-
-            @Override
-            public <T, E extends CtExpression<?>> void visitCtExecutableReferenceExpression(CtExecutableReferenceExpression<T, E> expression) {
-                this.recordExecutableReference(expression.getExecutable());
-                super.visitCtExecutableReferenceExpression(expression);
-            }
-        });
-
-        return thrownExceptions.stream().noneMatch(isMatch);
+        return ElementUtil.getThrownTypes(ctStatement).stream().noneMatch(isMatch);
     }
 
     private static String formatSourceRange(List<? extends CtElement> ctElements) {
