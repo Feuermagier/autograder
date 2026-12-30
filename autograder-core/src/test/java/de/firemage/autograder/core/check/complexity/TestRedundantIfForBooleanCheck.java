@@ -444,6 +444,25 @@ class TestRedundantIfForBooleanCheck extends AbstractCheckTest {
 
 
     @Test
+    void testAssignmentFollowedByAssignment() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public void doA(boolean c, boolean f) {
+                        if (c) {
+                            f = true;
+                        }
+                        f = false;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
     void testEqualWithGeneric() throws IOException, LinterException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Test",

@@ -132,7 +132,10 @@ public class RedundantIfForBooleanCheck extends IntegratedCheck {
                     CtStatement elseStatement = ifStmt.getElseStatement();
 
                     // if(...) { return true } return false
-                    if (elseStatement == null && i + 1 < statements.size()) {
+                    // only a return can replace the else, because a following assignment would also run after the then branch
+                    if (elseStatement == null
+                        && i + 1 < statements.size()
+                        && statements.get(i + 1) instanceof CtReturn<?>) {
                         elseStatement = statements.get(i + 1);
                     }
 
