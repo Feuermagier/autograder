@@ -157,18 +157,8 @@ public class IsEmptyReimplementationCheck extends IntegratedCheck {
     private void checkEqualsCall(CtExpression<?> target, CtInvocation<?> ctInvocation, ProblemType problemType) {
         CtExpression<?> argument = ctInvocation.getArguments().get(0);
 
-        if (ExpressionUtil.isNullLiteral(argument)) {
-            return;
-        }
-
         if (ExpressionUtil.isStringLiteral(ExpressionUtil.resolveConstant(argument), "")) {
             this.reportProblem(ctInvocation, ctInvocation.toString(), buildIsEmptySuggestion(target).toString(), problemType);
-            return;
-        }
-
-        // detect "".equals(s)
-        if (ExpressionUtil.isStringLiteral(ExpressionUtil.resolveConstant(target), "")) {
-            this.reportProblem(ctInvocation, ctInvocation.toString(), buildIsEmptySuggestion(argument).toString(), problemType);
         }
     }
 

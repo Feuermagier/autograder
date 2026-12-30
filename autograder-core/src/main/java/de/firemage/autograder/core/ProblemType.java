@@ -153,7 +153,7 @@ public enum ProblemType implements AbstractProblemType {
     COLLECTION_IS_EMPTY_REIMPLEMENTED,
 
     /**
-     * When someone does for example "".equals(str) instead of str.isEmpty().
+     * When someone does for example str.equals("") instead of str.isEmpty().
      */
     @HasFalsePositives
     STRING_IS_EMPTY_REIMPLEMENTED,
