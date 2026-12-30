@@ -212,6 +212,63 @@ class TestTryBlockSize extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
-}
 
+    @Test
+    void testUncaughtJdkException() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.io.FileReader;
+                import java.io.IOException;
+
+                public class Main {
+                    private Main() {
+                    }
+
+                    public static void main(String[] args) {
+                        try {
+                            Integer.parseInt("1");
+                            new FileReader("file");
+                        } catch (IOException e) {
+                            System.out.println("Error");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUnnecessaryStatements(problems.next(), "L10");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testGenericJdkThrownType() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.io.IOException;
+                import java.util.Optional;
+
+                public class Main {
+                    private Main() {
+                    }
+
+                    public static void main(String[] args) {
+                        try {
+                            System.out.println("Hello");
+                            Optional.of("a").orElseThrow(() -> new IOException());
+                        } catch (IOException e) {
+                            System.out.println("Error");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUnnecessaryStatements(problems.next(), "L10");
+
+        problems.assertExhausted();
+    }
+}
 
