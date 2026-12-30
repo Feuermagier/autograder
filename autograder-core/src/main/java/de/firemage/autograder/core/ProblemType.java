@@ -446,8 +446,7 @@ public enum ProblemType implements AbstractProblemType {
      * Reports occurrences where a runtime exception is caught.
      * <br>
      * This check has "false-positives" because it is not always wrong to catch a runtime exception.
-     * For example NumberFormatException or DateTimeParseException. Depending on the assignment new
-     * packages are allowed, so this will always have some false-positives.
+     * Depending on the assignment new packages are allowed, so this will always have some false-positives.
      */
     @HasFalsePositives
     RUNTIME_EXCEPTION_CAUGHT,

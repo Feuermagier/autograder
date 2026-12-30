@@ -6,18 +6,20 @@ import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.CtCatch;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtThrow;
 import spoon.reflect.reference.CtTypeReference;
 
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
 @ExecutableCheck(reportedProblems = {ProblemType.RUNTIME_EXCEPTION_CAUGHT})
 public class RuntimeExceptionCatchCheck extends IntegratedCheck {
-    private static final List<String> ALLOWED_EXCEPTIONS = List.of("java.lang.NumberFormatException");
+    private static final List<Class<?>> ALLOWED_EXCEPTIONS = List.of(NumberFormatException.class, DateTimeParseException.class);
 
     @Override
     protected void check(StaticAnalysis staticAnalysis) {
@@ -34,9 +36,9 @@ public class RuntimeExceptionCatchCheck extends IntegratedCheck {
                     return;
                 }
 
-                CtTypeReference<?> runtimeException = ctCatch.getFactory().createCtTypeReference(RuntimeException.class);
                 for (CtTypeReference<?> type : ctCatch.getParameter().getMultiTypes()) {
-                    if (!type.isSubtypeOf(runtimeException) || ALLOWED_EXCEPTIONS.contains(type.getQualifiedName())
+                    if (!TypeUtil.isSubtypeOf(type, RuntimeException.class)
+                        || TypeUtil.isTypeEqualTo(type, ALLOWED_EXCEPTIONS)
                         || ExceptionControlFlowCheck.shouldNeverBeCaught(type)) {
                         continue;
                     }

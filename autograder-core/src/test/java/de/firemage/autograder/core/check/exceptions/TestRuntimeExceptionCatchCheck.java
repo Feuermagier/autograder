@@ -63,6 +63,36 @@ class TestRuntimeExceptionCatchCheck extends AbstractCheckTest {
     }
 
     @Test
+    void testDateTimeParseExceptionIsNotReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            import java.time.DateTimeException;
+            import java.time.LocalDate;
+            import java.time.format.DateTimeParseException;
+
+            public class Test {
+                LocalDate parseAllowed(String text) {
+                    try {
+                        return LocalDate.parse(text);
+                    } catch (DateTimeParseException exception) {
+                        return null;
+                    }
+                }
+
+                LocalDate parseReported(String text) {
+                    try {
+                        return LocalDate.parse(text);
+                    } catch (DateTimeException exception) {
+                        return null;
+                    }
+                }
+            }
+            """), PROBLEM_TYPES);
+
+        assertEqualsRuntimeException(problems.next(), "DateTimeException");
+        problems.assertExhausted();
+    }
+
+    @Test
     void testMultiCatchReportsEachExceptionTypeSeparately() throws IOException, LinterException {
         var source = StringSourceInfo.fromSourceString("Test", """
             public class Test {
