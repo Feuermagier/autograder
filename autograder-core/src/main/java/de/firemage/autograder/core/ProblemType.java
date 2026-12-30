@@ -770,6 +770,12 @@ public enum ProblemType implements AbstractProblemType {
     COMMON_REIMPLEMENTATION_ITERABLE_DUPLICATES,
 
     /**
+     * Reports loops that search for an element, which could be replaced with a call to Collection#contains.
+     */
+    @HasFalsePositives
+    USE_CONTAINS,
+
+    /**
      * Reports abstract classes that do not have any abstract methods.
      */
     @HasFalsePositives
