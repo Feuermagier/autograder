@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.api;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.FactoryUtil;
 import de.firemage.autograder.core.integrated.ForLoopRange;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
@@ -28,6 +29,7 @@ import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.code.UnaryOperatorKind;
 import spoon.reflect.factory.Factory;
+import spoon.reflect.visitor.filter.VariableAccessFilter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -148,6 +150,12 @@ public class UseArrayCopy extends IntegratedCheck {
             && VariableUtil.isEffectivelyFinal(otherVariable);
     }
 
+    // System.arraycopy evaluates the array only once
+    private static boolean isSameArrayInEveryIteration(CtExpression<?> array, ForLoopRange range) {
+        return ExpressionUtil.isSideEffectFree(array)
+            && array.getElements(new VariableAccessFilter<>(range.loopVariable())).isEmpty();
+    }
+
     private void checkArrayCopy(CtFor ctFor) {
         ForLoopRange range = ForLoopRange.fromCtFor(ctFor).orElse(null);
         List<CtStatement> statements = StatementUtil.getEffectiveStatements(ctFor.getBody());
@@ -157,6 +165,8 @@ public class UseArrayCopy extends IntegratedCheck {
             || !(assignment.getAssigned() instanceof CtArrayAccess<?, ?> destination)
             || !(assignment.getAssignment() instanceof CtArrayAccess<?, ?> source)
             || destination.getTarget() == null || source.getTarget() == null
+            || !isSameArrayInEveryIteration(destination.getTarget(), range)
+            || !isSameArrayInEveryIteration(source.getTarget(), range)
             || !source.getTypeCasts().isEmpty()
             || !hasCompatibleComponentTypes(source, destination)) {
             return;

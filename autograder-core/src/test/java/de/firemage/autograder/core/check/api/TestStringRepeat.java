@@ -163,6 +163,33 @@ class TestStringRepeat extends AbstractCheckTest {
         assertReimplementation(problems.next(), "result += s.repeat(n + 1 - start)");
         problems.assertExhausted();
     }
+
+    @Test
+    void testRepeatedValueWithSideEffects() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Scanner;
+
+                public class Test {
+                    private String separator;
+
+                    String foo(Scanner scanner, String[] values) {
+                        String result = "";
+                        for (int i = 0; i < 5; i++) {
+                            result += scanner.nextLine();
+                        }
+                        for (int i = 0; i < 5; i++) {
+                            result += this.separator + values[0];
+                        }
+                        return result;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "result += (this.separator + values[0]).repeat(5)");
+
+        problems.assertExhausted();
+    }
 }
-
-

@@ -71,6 +71,59 @@ class TestCollectionsNCopies extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testRepeatedValueWithSideEffects() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+                import java.util.Scanner;
+
+                public class Test {
+                    private String name = "a";
+
+                    void foo(List<String> list, Scanner scanner, String[] values) {
+                        for (int i = 0; i < 5; i++) {
+                            list.add(scanner.nextLine());
+                        }
+                        for (int i = 0; i < 5; i++) {
+                            list.add(this.name + values[0]);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "list.addAll(Collections.nCopies(5, this.name + values[0]))");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testValueReadFromCollection() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    void foo(List<Integer> list, List<Integer> other) {
+                        for (int i = 0; i < 5; i++) {
+                            list.add(other.get(0));
+                        }
+                        for (int i = 0; i < 5; i++) {
+                            list.add(list.size());
+                        }
+                        for (int i = 0; i < 5; i++) {
+                            list.add(other.removeFirst());
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "list.addAll(Collections.nCopies(5, other.get(0)))");
+        problems.assertExhausted();
+    }
 }
-
-

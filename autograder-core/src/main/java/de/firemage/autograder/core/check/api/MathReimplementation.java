@@ -66,7 +66,8 @@ public class MathReimplementation extends IntegratedCheck {
     private static Optional<CtExpression<?>> getPow2(CtExpression<?> ctExpression) {
         if (ctExpression instanceof CtBinaryOperator<?> ctBinaryOperator
             && ctBinaryOperator.getLeftHandOperand().equals(ctBinaryOperator.getRightHandOperand())
-            && ctBinaryOperator.getKind() == BinaryOperatorKind.MUL) {
+            && ctBinaryOperator.getKind() == BinaryOperatorKind.MUL
+            && ExpressionUtil.isSideEffectFree(ctBinaryOperator.getLeftHandOperand())) {
             return Optional.of(ctBinaryOperator.getLeftHandOperand());
         }
 
@@ -236,7 +237,9 @@ public class MathReimplementation extends IntegratedCheck {
             || thenAssignment instanceof CtOperatorAssignment<?, ?>
             || !(thenAssignment.getAssigned() instanceof CtVariableWrite<?> ctVariableWrite)
             || !(ctIf.getCondition() instanceof CtBinaryOperator<Boolean> ctBinaryOperator)
-            || (!maxOperators.contains(ctBinaryOperator.getKind()) && !minOperators.contains(ctBinaryOperator.getKind()))) {
+            || (!maxOperators.contains(ctBinaryOperator.getKind()) && !minOperators.contains(ctBinaryOperator.getKind()))
+            || !ExpressionUtil.isSideEffectFree(ctBinaryOperator.getLeftHandOperand())
+            || !ExpressionUtil.isSideEffectFree(ctBinaryOperator.getRightHandOperand())) {
             return;
         }
 

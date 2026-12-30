@@ -8,19 +8,25 @@ import de.firemage.autograder.core.integrated.evaluator.fold.RemoveRedundantCast
 import spoon.reflect.CtModel;
 import spoon.reflect.code.BinaryOperatorKind;
 import spoon.reflect.code.CtAbstractInvocation;
+import spoon.reflect.code.CtArrayRead;
 import spoon.reflect.code.CtBinaryOperator;
 import spoon.reflect.code.CtConditional;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLiteral;
+import spoon.reflect.code.CtReturn;
+import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtTextBlock;
+import spoon.reflect.code.CtThisAccess;
 import spoon.reflect.code.CtTypeAccess;
 import spoon.reflect.code.CtUnaryOperator;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.code.LiteralBase;
 import spoon.reflect.code.UnaryOperatorKind;
 import spoon.reflect.declaration.CtElement;
+import spoon.reflect.declaration.CtMethod;
+import spoon.reflect.declaration.CtRecord;
 import spoon.reflect.declaration.CtTypedElement;
 import spoon.reflect.declaration.CtVariable;
 import spoon.reflect.eval.PartialEvaluator;
@@ -65,6 +71,17 @@ public final class ExpressionUtil {
         Map.entry(OptionalLong.class, Set.of()),
         Map.entry(OptionalDouble.class, Set.of())
     );
+
+    // Instance methods which only read their object. A test ensures that they exist.
+    static final Map<Class<?>, Set<String>> READ_ONLY_METHODS = Map.of(
+        String.class, Set.of("charAt", "length"),
+        List.class, Set.of("get", "size"),
+        Map.class, Set.of("get"),
+        Map.Entry.class, Set.of("getKey", "getValue")
+    );
+
+    // How many own methods are followed into each other, which prevents endless recursion
+    private static final int MAX_FOLLOWED_METHODS = 5;
 
     private ExpressionUtil() {
     }
@@ -720,6 +737,53 @@ public final class ExpressionUtil {
         expr.accept(visitor);
 
         return visitor.isConstant;
+    }
+
+    /**
+     * Checks if evaluating the expression has no side effects. Its value can still change between two evaluations.
+     *
+     * @param expression the expression to check
+     * @return true if the expression is known to have no side effects, false otherwise
+     */
+    public static boolean isSideEffectFree(CtExpression<?> expression) {
+        return isSideEffectFree(expression, MAX_FOLLOWED_METHODS);
+    }
+
+    private static boolean isSideEffectFree(CtExpression<?> expression, int followableMethods) {
+        return isConstantExpressionOr(expression, part -> switch (part) {
+            case CtVariableRead<?> _, CtArrayRead<?> _, CtThisAccess<?> _ -> true;
+            case CtInvocation<?> invocation ->
+                isReadOnlyJdkCall(invocation) || isReadOnlyMethodCall(invocation, followableMethods);
+            default -> false;
+        });
+    }
+
+    private static boolean isReadOnlyJdkCall(CtInvocation<?> invocation) {
+        CtExecutableReference<?> executable = invocation.getExecutable();
+
+        return READ_ONLY_METHODS.entrySet()
+            .stream()
+            .anyMatch(entry -> TypeUtil.isTypeEqualTo(executable.getDeclaringType(), entry.getKey())
+                && entry.getValue().contains(executable.getSimpleName()));
+    }
+
+    private static boolean isReadOnlyMethodCall(CtInvocation<?> invocation, int followableMethods) {
+        if (!(invocation.getExecutable().getExecutableDeclaration() instanceof CtMethod<?> method)) {
+            return false;
+        }
+        // accessors generated for records have no source code to look at
+        if (method.isImplicit()) {
+            return method.getDeclaringType() instanceof CtRecord;
+        }
+        if (followableMethods == 0) {
+            return false;
+        }
+
+        List<CtStatement> statements = StatementUtil.getEffectiveStatements(method.getBody());
+        return statements.size() == 1
+            && statements.getFirst() instanceof CtReturn<?> ctReturn
+            && !MethodUtil.isOverriddenMethod(method)
+            && isSideEffectFree(ctReturn.getReturnedExpression(), followableMethods - 1);
     }
 
     private static boolean isConstantStaticCall(CtAbstractInvocation<?> ctInvocation) {

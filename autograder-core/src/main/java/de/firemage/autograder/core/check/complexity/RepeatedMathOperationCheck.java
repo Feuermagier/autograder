@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.complexity;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.FactoryUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
@@ -96,6 +97,10 @@ public class RepeatedMathOperationCheck extends IntegratedCheck {
             }
 
             List<CtExpression<?>> operands = splitOperator(ctBinaryOperator, this.kind);
+            // merging reorders the operands, so a side effect in one of them could change another one
+            if (!operands.stream().allMatch(ExpressionUtil::isSideEffectFree)) {
+                return ctBinaryOperator;
+            }
 
             Map<CtExpression<?>, Integer> occurrences = operands.stream()
                 .collect(Collectors.toMap(o -> o, o -> 1, Integer::sum, LinkedHashMap::new));

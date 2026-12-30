@@ -174,6 +174,35 @@ class TestRepeatedMathOperationCheck extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testOperandsWithSideEffects() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Scanner;
+
+                public class Test {
+                    private int value;
+
+                    int next() {
+                        return this.value++;
+                    }
+
+                    void foo(Scanner scanner, int[] values) {
+                        int a = scanner.nextInt() + scanner.nextInt();
+                        int b = next() * next() * next();
+                        int c = this.value + next() + this.value;
+                        int d = this.value + this.value + next();
+                        int e = values[0] + values[0];
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsRepeat("this.value * 2 + next()", problems.next());
+        assertEqualsRepeat("values[0] * 2", problems.next());
+
+        problems.assertExhausted();
+    }
 }
-
-

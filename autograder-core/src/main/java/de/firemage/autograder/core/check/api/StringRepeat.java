@@ -103,6 +103,11 @@ public class StringRepeat extends IntegratedCheck {
                 return;
             }
 
+            // the original code evaluates the rhs in every iteration
+            if (!ExpressionUtil.isSideEffectFree(ctAssignment.getAssignment())) {
+                return;
+            }
+
             this.addLocalProblem(
                 ctFor,
                 new LocalizedMessage(

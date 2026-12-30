@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.api;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.ForLoopRange;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StatementUtil;
@@ -50,7 +51,12 @@ public class CollectionsNCopies extends IntegratedCheck {
                 }
 
                 CtExpression<?> rhs = ctInvocation.getArguments().get(0);
-                if (!TypeUtil.isImmutable(rhs.getType())) {
+                if (!TypeUtil.isImmutable(rhs.getType()) || !ExpressionUtil.isSideEffectFree(rhs)) {
+                    return;
+                }
+
+                // the loop changes the collection, so the value must not depend on it: list.add(list.size())
+                if (!rhs.getElements(new VariableAccessFilter<>(ctVariableRead.getVariable())).isEmpty()) {
                     return;
                 }
 
