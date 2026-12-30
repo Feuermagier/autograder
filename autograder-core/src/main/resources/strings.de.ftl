@@ -84,7 +84,7 @@ implicit-constructor-exp = Unnötiger Standard-Konstruktor
 
 redundant-modifier = Die folgenden Modifier sind redundant und sollten deswegen entfernt werden: {$modifier}.
 
-redundant-return-exp = Unnötiges return
+redundant-return = Unnötiges return
 
 self-assignment-exp = Nutzlose Zuweisung von '{$rhs}' zu '{$lhs}'
 

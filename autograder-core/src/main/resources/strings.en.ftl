@@ -85,7 +85,7 @@ implicit-constructor-exp = Unnecessary default constructor
 
 redundant-modifier = The following modifiers are redundant and should be removed: {$modifier}.
 
-redundant-return-exp = Unnecessary return
+redundant-return = Unnecessary return
 
 self-assignment-exp = Useless assignment of '{$rhs}' to '{$lhs}'
 

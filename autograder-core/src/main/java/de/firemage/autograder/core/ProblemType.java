@@ -333,8 +333,6 @@ public enum ProblemType implements AbstractProblemType {
 
     /**
      * Reports code where a method returns void and has an explicit return statement at the end.
-     * <br>
-     * The check is implemented by PMD, so it can break any time and it is difficult to fix false-positives.
      */
     @HasFalsePositives
     REDUNDANT_VOID_RETURN,
