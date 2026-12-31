@@ -61,7 +61,29 @@ class TestUseEnumValues extends AbstractCheckTest {
         assertEqualsReimplementation(problems.next(), "List.of(Fruit.values())");
         assertEqualsReimplementation(problems.next(), "Set.of(Fruit.values())");
         assertEqualsReimplementation(problems.next(), "Set.of(Fruit.values())");
-        assertEqualsReimplementation(problems.next(), "Arrays.copyOf(Fruit.values(), Fruit.values().length)");
+        assertEqualsReimplementation(problems.next(), "Fruit.values()");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testEnumSetOfAllValues() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.EnumSet;
+                import java.util.Set;
+
+                enum Fruit {
+                    APPLE, BANANA, CHERRY;
+                }
+
+                public class Test {
+                    private static final Set<Fruit> FRUITS = EnumSet.of(Fruit.APPLE, Fruit.BANANA, Fruit.CHERRY);
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "EnumSet.allOf(Fruit.class)");
         problems.assertExhausted();
     }
 

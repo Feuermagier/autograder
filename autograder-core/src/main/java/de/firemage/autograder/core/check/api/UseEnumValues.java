@@ -17,15 +17,14 @@ import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtEnum;
 import spoon.reflect.declaration.CtEnumValue;
 import spoon.reflect.declaration.CtField;
-import spoon.reflect.reference.CtTypeReference;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
-import java.util.stream.Stream;
 
 @ExecutableCheck(reportedProblems = {ProblemType.USE_ENUM_VALUES})
 public class UseEnumValues extends IntegratedCheck {
@@ -104,7 +103,7 @@ public class UseEnumValues extends IntegratedCheck {
                 new LocalizedMessage(
                     "common-reimplementation",
                     Map.of(
-                        "suggestion", suggestion.apply("%s.values()".formatted(ctEnum.getSimpleName()))
+                        "suggestion", suggestion.apply(ctEnum.getSimpleName())
                     )
                 ),
                 ProblemType.USE_ENUM_VALUES
@@ -132,14 +131,17 @@ public class UseEnumValues extends IntegratedCheck {
                     checkListingEnumValues(
                         true,
                         ctNewArray.getElements(),
-                        suggestion -> "Arrays.copyOf(%s, %s.length)".formatted(suggestion, suggestion),
+                        enumName -> "%s.values()".formatted(enumName),
                         ctExpression
                     );
                 } else {
                     checkListingEnumValues(
                         TypeUtil.isOrderedCollection(ctExpression.getType()),
                         ExpressionUtil.getElementsOfExpression(ctExpression),
-                        suggestion -> "%s.of(%s)".formatted(ctExpression.getType().getSimpleName(), suggestion),
+                        enumName -> TypeUtil.isTypeEqualTo(ctExpression.getType(), EnumSet.class)
+                            // EnumSet.of has no overload for an array
+                            ? "EnumSet.allOf(%s.class)".formatted(enumName)
+                            : "%s.of(%s.values())".formatted(ctExpression.getType().getSimpleName(), enumName),
                         ctExpression
                     );
                 }
