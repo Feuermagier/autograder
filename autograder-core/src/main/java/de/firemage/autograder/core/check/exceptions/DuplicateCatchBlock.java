@@ -4,6 +4,7 @@ import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.check.structure.DuplicateCode;
+import de.firemage.autograder.core.integrated.ElementUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.VariableUtil;
@@ -14,7 +15,6 @@ import spoon.reflect.code.CtCatchVariable;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtTry;
 import spoon.reflect.declaration.CtElement;
-import spoon.reflect.path.CtRole;
 import spoon.reflect.reference.CtCatchVariableReference;
 
 import java.util.ArrayList;
@@ -30,42 +30,20 @@ import java.util.stream.Collectors;
 @ExecutableCheck(reportedProblems = { ProblemType.DUPLICATE_CATCH_BLOCK })
 public class DuplicateCatchBlock extends IntegratedCheck {
     public static boolean isDuplicateBlock(CtStatement left, CtStatement right, Predicate<? super StructuralEqualsVisitor.Difference> isAllowedDifference) {
-        // We initially reject any difference, whether a difference is fine, will later be checked
-        StructuralEqualsVisitor visitor = new StructuralEqualsVisitor((ctRole, element) -> false);
-
         // don't emit a problem if the catch block was already a duplicate of another block flagged by the duplicate code check
-        if (DuplicateCode.isConsideredDuplicateCode(List.of(left), List.of(right))) {
-            return false;
-        }
-
-        if (visitor.checkEquals(left, right)) {
-            return true;
-        }
-
-        for (var difference : visitor.differences()) {
-            if (!isAllowedDifference.test(difference)) {
-                return false;
-            }
-        }
-
-        return true;
+        return !DuplicateCode.isConsideredDuplicateCode(List.of(left), List.of(right))
+            && StructuralEqualsVisitor.equals(left, right, isAllowedDifference);
     }
 
     // The check allows things to differ if they are associated with the catch variable.
     // For example between two catches, the caught exception type will differ, which is allowed.
     // Additionally, simple variable renames are allowed.
-    private static boolean isAssociatedWithVariable(CtCatchVariable<?> ctCatchVariable, CtElement ctElement) {
-        // this is executed if the type differs:
-        if (ctElement.getParent() instanceof CtCatchVariableReference<?> ctVariableReference) {
-            return ctCatchVariable.equals(VariableUtil.getVariableDeclaration(ctVariableReference));
-        }
-
-        // this is when the variable names differ:
-        if (ctElement instanceof CtCatchVariableReference<?> ctVariableReference) {
-            return ctCatchVariable.equals(VariableUtil.getVariableDeclaration(ctVariableReference));
-        }
-
-        return false;
+    private static boolean isAssociatedWithVariable(CtCatchVariable<?> ctCatchVariable, Object element) {
+        // one side is null if only one of the exception types is a nested class
+        return element == null
+            || element instanceof CtElement ctElement
+            && ElementUtil.getParentOrSelf(ctElement, CtCatchVariableReference.class) instanceof CtCatchVariableReference<?> ctVariableReference
+            && ctCatchVariable.equals(VariableUtil.getVariableDeclaration(ctVariableReference));
     }
 
     @Override
@@ -89,11 +67,8 @@ public class DuplicateCatchBlock extends IntegratedCheck {
                     Collection<CtCatch> exceptions = new ArrayList<>(List.of(firstCatch));
 
                     for (CtCatch ctCatch : catchers) {
-                        Predicate<StructuralEqualsVisitor.Difference> isAllowedDifference = difference -> difference.role() == CtRole.NAME
-                            && difference.left() instanceof CtElement leftElement
-                            && difference.right() instanceof CtElement rightElement
-                            && isAssociatedWithVariable(ctVariable, leftElement)
-                            && isAssociatedWithVariable(ctCatch.getParameter(), rightElement);
+                        Predicate<StructuralEqualsVisitor.Difference> isAllowedDifference = difference -> isAssociatedWithVariable(ctVariable, difference.left())
+                            && isAssociatedWithVariable(ctCatch.getParameter(), difference.right());
 
                         if (ctCatch == firstCatch
                             // don't emit a problem if the catch block was already a duplicate of another block
