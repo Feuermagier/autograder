@@ -384,6 +384,24 @@ class TestConcreteCollectionCheck extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testAllowedTypesWithTypeArguments() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.EnumSet;
+                import java.util.LinkedHashMap;
+
+                public class Test {
+                    private LinkedHashMap<String, String> map; /*# ok #*/
+                    private EnumSet<Thread.State> states; /*# ok #*/
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
 }
 
 

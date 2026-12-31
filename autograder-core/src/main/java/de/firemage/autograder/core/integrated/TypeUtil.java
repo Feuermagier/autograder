@@ -105,7 +105,10 @@ public final class TypeUtil {
     }
 
     /**
-     * Checks if the given type is equal to any of the expected types.
+     * Checks if the given type is equal to any of the expected classes.
+     * <p>
+     * Type arguments are ignored, so {@code HashMap<String, String>} is equal to {@code HashMap.class}.
+     * A type variable is not equal to its bound.
      *
      * @param ctType the type to check
      * @param expected all allowed types
@@ -117,8 +120,10 @@ public final class TypeUtil {
 
     public static boolean isTypeEqualTo(CtTypeReference<?> ctType, Collection<Class<?>> expected) {
         TypeFactory factory = ctType.getFactory().Type();
+        // not always the erasure, because a type variable would be replaced by its bound
+        CtTypeReference<?> type = ctType.getActualTypeArguments().isEmpty() ? ctType : ctType.getTypeErasure();
         return TypeUtil.isTypeEqualTo(
-            ctType,
+            type,
             expected.stream()
                 .map(factory::get)
                 .map(CtType::getReference)
