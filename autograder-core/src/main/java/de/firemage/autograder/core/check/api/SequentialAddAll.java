@@ -39,7 +39,7 @@ public class SequentialAddAll extends IntegratedCheck {
     private static final int MIN_ADD_ALL_SIZE = 4;
 
     private record AddInvocation(
-        CtVariableReference<?> collection,
+        CtExpression<?> collection,
         CtExecutableReference<?> executableReference,
         CtExpression<?> value
     ) {
@@ -53,7 +53,7 @@ public class SequentialAddAll extends IntegratedCheck {
             }
 
             CtExecutableReference<?> executableReference = ctInvocation.getExecutable();
-            CtVariableReference<?> collection = ctVariableAccess.getVariable();
+            CtExpression<?> collection = ctInvocation.getTarget();
             if (!MethodUtil.isSignatureEqualTo(
                 executableReference,
                 boolean.class,
@@ -66,7 +66,7 @@ public class SequentialAddAll extends IntegratedCheck {
         }
     }
 
-    private void reportProblem(CtVariableReference<?> ctVariable, List<? extends CtExpression<?>> values) {
+    private void reportProblem(CtExpression<?> ctVariable, List<? extends CtExpression<?>> values) {
         // check if the given values are enum values and find the enum they belong to
         Collection<CtEnumValue<?>> fieldReads = new ArrayList<>();
         CtEnum<?> ctEnum = null;
@@ -96,7 +96,7 @@ public class SequentialAddAll extends IntegratedCheck {
                     "common-reimplementation",
                     Map.of(
                         "suggestion", "%s.addAll(Arrays.asList(%s.values()))".formatted(
-                            ctVariable.getSimpleName(),
+                            ctVariable,
                             ctEnum.getSimpleName()
                         )
                     )
@@ -148,7 +148,7 @@ public class SequentialAddAll extends IntegratedCheck {
                         values.stream()
                             .map(CtElement::toString)
                             .collect(Collectors.joining(", ")),
-                        ctVariable.getSimpleName()
+                        ctVariable
                     )
                 )
             ),
@@ -165,7 +165,7 @@ public class SequentialAddAll extends IntegratedCheck {
                     return;
                 }
 
-                CtVariableReference<?> collection = null;
+                CtExpression<?> collection = null;
                 List<CtExpression<?>> addedValues = new ArrayList<>();
 
                 // We want to find a sequence of add invocations in the block like this:

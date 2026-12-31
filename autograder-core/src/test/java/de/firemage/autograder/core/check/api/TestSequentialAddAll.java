@@ -375,4 +375,32 @@ class TestSequentialAddAll extends AbstractCheckTest {
         assertEqualsReimplementation(problems.next(), "String", List.of("\"a\"", "\"b\"", "\"c\"", "\"d\""), "second");
         problems.assertExhausted();
     }
+
+    @Test
+    void testListAddSameFieldNameOtherObject() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.ArrayList;
+                import java.util.List;
+
+                public class Test {
+                    static class Box {
+                        List<String> items = new ArrayList<>();
+                    }
+
+                    public void foo(Box first, Box second) {
+                        first.items.add("a");
+                        second.items.add("b");
+                        second.items.add("c");
+                        second.items.add("d");
+                        second.items.add("e");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "String", List.of("\"b\"", "\"c\"", "\"d\"", "\"e\""), "second.items");
+        problems.assertExhausted();
+    }
 }
