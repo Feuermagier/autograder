@@ -270,5 +270,140 @@ class TestTryBlockSize extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testNestedCatchOfSameTypeIsNotThrown() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.io.FileReader;
+                import java.io.IOException;
+
+                public class Main {
+                    private Main() {
+                    }
+
+                    public static void main(String[] args) {
+                        try {
+                            System.out.println("Hello");
+                            try {
+                                new FileReader("file");
+                            } catch (IOException e) {
+                                System.out.println("Inner");
+                            }
+                            System.out.println("World");
+                        } catch (Exception e) {
+                            System.out.println("Error");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUnnecessaryStatements(problems.next(), "L10-16");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testNestedCatchOfOtherTypeIsThrown() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.io.IOException;
+
+                public class Main {
+                    private Main() {
+                    }
+
+                    private static void read() throws IOException, InterruptedException {
+                    }
+
+                    public static void main(String[] args) {
+                        try {
+                            System.out.println("Hello");
+                            try {
+                                read();
+                            } catch (InterruptedException e) {
+                                System.out.println("Interrupted");
+                            }
+                        } catch (IOException e) {
+                            System.out.println("Error");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUnnecessaryStatements(problems.next(), "L12");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testRethrowInNestedCatchIsThrown() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.io.FileReader;
+                import java.io.IOException;
+
+                public class Main {
+                    private Main() {
+                    }
+
+                    public static void main(String[] args) {
+                        try {
+                            System.out.println("Hello");
+                            try {
+                                new FileReader("file");
+                            } catch (IOException e) {
+                                throw e;
+                            }
+                        } catch (IOException e) {
+                            System.out.println("Error");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUnnecessaryStatements(problems.next(), "L10");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testNestedTryWithResourcesIsNotThrown() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.io.FileReader;
+                import java.io.IOException;
+
+                public class Main {
+                    private Main() {
+                    }
+
+                    public static void main(String[] args) {
+                        try {
+                            System.out.println("Hello");
+                            try (FileReader reader = new FileReader("file")) {
+                                System.out.println(reader.read());
+                            } catch (IOException e) {
+                                System.out.println("Inner");
+                            }
+                        } catch (Exception e) {
+                            System.out.println("Error");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUnnecessaryStatements(problems.next(), "L10-15");
+
+        problems.assertExhausted();
+    }
 }
 

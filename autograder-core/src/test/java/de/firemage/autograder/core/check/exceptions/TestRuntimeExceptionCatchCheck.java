@@ -449,4 +449,28 @@ class TestRuntimeExceptionCatchCheck extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testBroadCatchAfterNestedCatchOfCallIsReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString("Test", """
+            import java.util.concurrent.Callable;
+
+            public class Test {
+                void test(Callable<String> task) {
+                    try {
+                        try {
+                            System.out.println(task.call());
+                        } catch (Exception inner) {
+                            System.out.println(inner);
+                        }
+                    } catch (Exception exception) {
+                        System.out.println(exception);
+                    }
+                }
+            }
+            """), PROBLEM_TYPES);
+
+        assertEqualsSupertype(problems.next(), "Exception");
+        problems.assertExhausted();
+    }
 }

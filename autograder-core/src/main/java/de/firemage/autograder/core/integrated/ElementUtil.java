@@ -16,6 +16,7 @@ import spoon.reflect.code.CtJavaDoc;
 import spoon.reflect.code.CtNewClass;
 import spoon.reflect.code.CtThrow;
 import spoon.reflect.code.CtTry;
+import spoon.reflect.code.CtTryWithResource;
 import spoon.reflect.cu.SourcePosition;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtExecutable;
@@ -74,7 +75,8 @@ public final class ElementUtil {
 
     /**
      * Returns the types thrown by the element. These are the types of its throw statements and the types declared by
-     * the executables it uses.
+     * the executables it uses. Types that a try statement in the element catches do not count, unless they are thrown
+     * again by one of its catch blocks or its finally block.
      *
      * @param ctElement the element to search, it is included in the search
      * @return the thrown types, which might contain duplicates
@@ -86,6 +88,33 @@ public final class ElementUtil {
             public void visitCtThrow(CtThrow ctThrow) {
                 thrownExceptions.add(ctThrow.getThrownExpression().getType());
                 super.visitCtThrow(ctThrow);
+            }
+
+            @Override
+            public void visitCtTry(CtTry ctTry) {
+                this.scanTry(ctTry, List.of());
+            }
+
+            @Override
+            public void visitCtTryWithResource(CtTryWithResource ctTryWithResource) {
+                this.scanTry(ctTryWithResource, ctTryWithResource.getResources());
+            }
+
+            // the resources and the body are caught by the catch blocks, the catch blocks and the finally block are not
+            private void scanTry(CtTry ctTry, List<? extends CtElement> resources) {
+                int bodyStart = thrownExceptions.size();
+                this.scan(resources);
+                this.scan(ctTry.getBody());
+                List<CtTypeReference<?>> caughtTypes = ctTry.getCatchers()
+                    .stream()
+                    .map(CtCatch::getParameter)
+                    .map(CtCatchVariable::getMultiTypes)
+                    .flatMap(List::stream)
+                    .toList();
+                thrownExceptions.subList(bodyStart, thrownExceptions.size())
+                    .removeIf(thrownType -> caughtTypes.stream().anyMatch(thrownType::isSubtypeOf));
+                this.scan(ctTry.getCatchers());
+                this.scan(ctTry.getFinalizer());
             }
 
             private <T> void recordExecutableReference(CtExecutableReference<?> ctExecutableReference) {
