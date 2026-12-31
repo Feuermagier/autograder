@@ -87,4 +87,30 @@ class TestRedundantCatch extends AbstractCheckTest {
         assertRedundantCatch(problems.next(), 22);
         problems.assertExhausted();
     }
+
+    @Test
+    void testUnnamedCatchVariable() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.io.FileReader;
+                import java.io.IOException;
+
+                class Test {
+                    void unnamed() throws IOException {
+                        try {
+                            new FileReader("x").close();
+                        } catch (IllegalStateException _) {
+                            System.out.println("x");
+                        } catch (IOException e) {
+                            throw e;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertRedundantCatch(problems.next(), 11);
+        problems.assertExhausted();
+    }
 }

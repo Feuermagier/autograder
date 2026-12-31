@@ -1084,4 +1084,32 @@ class TestUnusedCodeElementCheck extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testUnnamedVariablesAreNotUnused() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                class Test {
+                    void loop(List<String> list) {
+                        for (String _ : list) {
+                            System.out.println(1);
+                        }
+                        for (String item : list) {
+                            System.out.println(2);
+                        }
+                    }
+
+                    void local() {
+                        String _ = String.valueOf(1);
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsUnused(problems.next(), "item");
+        problems.assertExhausted();
+    }
 }

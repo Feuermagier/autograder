@@ -281,6 +281,11 @@ public class VariablesHaveDescriptiveNamesCheck extends IntegratedCheck {
                     return;
                 }
 
+                // `_` is a name for a variable that is not used, so its name is not a problem
+                if (ctVariable instanceof CtLocalVariable<?> ctLocalVariable && ctLocalVariable.isUnnamed()) {
+                    return;
+                }
+
                 if (MethodUtil.isInOverridingMethod(ctVariable)) {
                     // The parameter of the equals and compareTo methods may be named "o", "obj", ...
                     //

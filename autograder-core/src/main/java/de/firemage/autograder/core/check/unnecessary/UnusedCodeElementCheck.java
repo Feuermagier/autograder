@@ -133,7 +133,10 @@ public class UnusedCodeElementCheck extends IntegratedCheck {
         staticAnalysis.getModel().getRootPackage().accept(new CtScanner() {
             @Override
             public <T> void visitCtLocalVariable(CtLocalVariable<T> ctLocalVariable) {
-                checkUnused(ctLocalVariable, model);
+                // `_` marks a variable that is unused on purpose, like in `for (String _ : list)`
+                if (!ctLocalVariable.isUnnamed()) {
+                    checkUnused(ctLocalVariable, model);
+                }
                 super.visitCtLocalVariable(ctLocalVariable);
             }
 

@@ -443,6 +443,24 @@ class TestForToForEachLoop extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testUnnamedVariableBeforeLoop() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    public static void main(String[] args) {
+                        int i = 0;
+                        String _ = String.valueOf(1);
+                        for (; i < args.length; i++) {
+                            System.out.println(args[i]);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
 }
-
-

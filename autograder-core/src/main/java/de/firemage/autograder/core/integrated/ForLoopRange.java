@@ -35,7 +35,7 @@ public record ForLoopRange(
             // which is declared before the loop
             && StatementUtil.getPreviousStatement(ctFor)
                 .map(statement -> statement instanceof CtVariable<?> ctVariable
-                    && ctVariable.getReference().equals(ctVariableAccess.getVariable()))
+                    && ctVariableAccess.getVariable().equals(ctVariable.getReference()))
                 .orElse(false)
             // the loop variable must not be used after the loop
             && StatementUtil.getNextStatements(ctFor).stream().noneMatch(statement -> UsesFinder.variableUses(localVariable).nestedIn(statement).hasAny())

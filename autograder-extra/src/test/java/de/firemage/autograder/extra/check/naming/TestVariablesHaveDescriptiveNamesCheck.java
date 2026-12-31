@@ -233,4 +233,46 @@ class TestVariablesHaveDescriptiveNamesCheck extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testUnnamedVariablesAreIgnored() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.io.StringReader;
+                import java.util.List;
+
+                class Test {
+                    record Point(int x, int y) {}
+
+                    void loop(List<String> list) {
+                        for (String _ : list) {
+                            System.out.println(1);
+                        }
+                    }
+
+                    void local() {
+                        String _ = String.valueOf(1);
+                        String a = String.valueOf(2);
+                        System.out.println(a);
+                    }
+
+                    void resource() throws Exception {
+                        try (var _ = new StringReader("x")) {
+                            System.out.println(2);
+                        }
+                    }
+
+                    void pattern(Object value) {
+                        if (value instanceof Point(int x, _)) {
+                            System.out.println(x);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertSingleLetter(problems.next(), "a");
+        problems.assertExhausted();
+    }
 }
