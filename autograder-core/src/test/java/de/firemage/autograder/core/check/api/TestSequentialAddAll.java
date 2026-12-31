@@ -403,4 +403,48 @@ class TestSequentialAddAll extends AbstractCheckTest {
         assertEqualsReimplementation(problems.next(), "String", List.of("\"b\"", "\"c\"", "\"d\"", "\"e\""), "second.items");
         problems.assertExhausted();
     }
+
+    @Test
+    void testListAddMixedTypes() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<Object> list) {
+                        list.add(1);
+                        list.add("a");
+                        list.add(2.5);
+                        list.add('c');
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "Object", List.of("1", "\"a\"", "2.5", "'c'"), "list");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddMixedTypesRawList() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    @SuppressWarnings("rawtypes")
+                    public void foo(List list) {
+                        list.add(1);
+                        list.add("a");
+                        list.add(2.5);
+                        list.add('c');
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
 }

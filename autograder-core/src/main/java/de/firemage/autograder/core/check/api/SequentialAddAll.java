@@ -22,7 +22,7 @@ import spoon.reflect.declaration.CtEnumValue;
 import spoon.reflect.declaration.CtType;
 import spoon.reflect.reference.CtExecutableReference;
 import spoon.reflect.reference.CtTypeParameterReference;
-import spoon.reflect.reference.CtVariableReference;
+import spoon.reflect.reference.CtTypeReference;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -138,13 +138,28 @@ public class SequentialAddAll extends IntegratedCheck {
             }
         }
 
+        // values of different types only fit into the element type of the collection
+        List<? extends CtTypeReference<?>> valueTypes = values.stream()
+            .map(value -> ExpressionUtil.getExpressionType(value).box())
+            .distinct()
+            .toList();
+        CtTypeReference<?> suggestedType = valueTypes.getFirst();
+        if (valueTypes.size() > 1) {
+            List<CtTypeReference<?>> elementTypes = ExpressionUtil.getExpressionType(ctVariable).getActualTypeArguments();
+            // a raw collection has no element type
+            if (elementTypes.isEmpty()) {
+                return;
+            }
+            suggestedType = elementTypes.getFirst();
+        }
+
         addLocalProblem(
             values.getFirst().getParent(CtStatement.class),
             new LocalizedMessage(
                 "common-reimplementation",
                 Map.of(
                     "suggestion", "private static final List<%s> SOME_GOOD_NAME = List.of(%s); /* ... */ %s.addAll(SOME_GOOD_NAME)".formatted(
-                        ExpressionUtil.getExpressionType(values.getFirst()).box(),
+                        suggestedType,
                         values.stream()
                             .map(CtElement::toString)
                             .collect(Collectors.joining(", ")),
