@@ -36,8 +36,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 class TestLocalizedStrings {
     private static final Map<Class<?>, List<String>> MANUAL_MAPPING = Map.of(
         de.firemage.autograder.core.check.naming.ConstantsHaveDescriptiveNamesCheck.class, List.of(
-            "constants-name-exp",
-            "constants-name-exp-value"
+            "constants-name",
+            "constants-name-value"
         ),
         VariablesHaveDescriptiveNamesCheck.class, List.of(
             "variable-name-single-letter",

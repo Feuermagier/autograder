@@ -117,7 +117,7 @@ public class SelfAssignmentCheck extends IntegratedCheck {
                 if (isSelfAssignment(write, read)) {
                     addLocalProblem(assignment,
                         new LocalizedMessage(
-                            "self-assignment-exp",
+                            "self-assignment",
                             Map.of(
                                 "lhs", lhs,
                                 "rhs", rhs

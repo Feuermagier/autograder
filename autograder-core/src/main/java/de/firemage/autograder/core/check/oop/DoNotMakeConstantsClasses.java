@@ -89,7 +89,7 @@ public class DoNotMakeConstantsClasses extends IntegratedCheck {
                 if (isConstantsClass(ctType) || isConstantsEnum(ctType)) {
                     addLocalProblem(
                         ctType,
-                        new LocalizedMessage("constants-class-exp"),
+                        new LocalizedMessage("constants-class"),
                         ProblemType.DO_NOT_HAVE_CONSTANTS_CLASS
                     );
                 }

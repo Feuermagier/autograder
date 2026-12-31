@@ -51,18 +51,18 @@ implement-comparable = The type '{$name}' should implement `Comparable<{$name}>`
 # Comment
 commented-out-code = This commented out code should be removed
 
-comment-language-exp-invalid = The language of this comment is neither English nor German but seems to be {$lang}
-comment-language-exp-english = The code contains comments in German and in English. This comment is in English. A German comment can be found at {$path}:{$line}
-comment-language-exp-german = The code contains comments in German and in English. This comment is in German. An English comment can be found at {$path}:{$line}
+comment-language-invalid = The language of this comment is neither English nor German but seems to be {$lang}
+comment-language-english = The code contains comments in German and in English. This comment is in English. A German comment can be found at {$path}:{$line}
+comment-language-german = The code contains comments in German and in English. This comment is in German. An English comment can be found at {$path}:{$line}
 
 unnecessary-comment-empty = This comment is empty and should therefore be removed
 
-javadoc-method-exp-param-missing = The parameter '{$param}' is not mentioned in the JavaDoc comment
-javadoc-method-exp-param-unknown = The JavaDoc comment mentions the parameter '{$param}', but the parameter doesn't exist
+javadoc-method-param-missing = The parameter '{$param}' is not mentioned in the JavaDoc comment
+javadoc-method-param-unknown = The JavaDoc comment mentions the parameter '{$param}', but the parameter doesn't exist
 
 javadoc-unexpected-tag = The JavaDoc comment should not have an '@{$tag}' tag.
 
-javadoc-type-exp-invalid-author = The @author tag should contain a u-shorthand: {$authors}
+javadoc-type-invalid-author = The @author tag should contain a u-shorthand: {$authors}
 
 javadoc-stub-description = Javadoc has an empty description
 javadoc-stub-tag = Stub description for '{$tag}'
@@ -79,13 +79,13 @@ extends-object = Explicitly extending 'Object' is unnecessary
 
 for-loop-var = Each for-loop should have exactly one control variable
 
-implicit-constructor-exp = Unnecessary default constructor
+implicit-constructor = Unnecessary default constructor
 
 redundant-modifier = The following modifiers are redundant and should be removed: {$modifier}.
 
 redundant-return = Unnecessary return
 
-self-assignment-exp = Useless assignment of '{$rhs}' to '{$lhs}'
+self-assignment = Useless assignment of '{$rhs}' to '{$lhs}'
 
 too-many-exceptions = The project defines {$count} exceptions. Those are too many.
 
@@ -141,7 +141,7 @@ try-block-size = None of the exceptions caught in the catch block are thrown in 
 
 # General
 
-compare-objects-exp = Implement an equals method for type '{$type}' and use it for comparisons
+compare-objects = Implement an equals method for type '{$type}' and use it for comparisons
 
 variable-should-be = The variable '{$variable}' should be '{$suggestion}'.
 
@@ -155,7 +155,7 @@ system-specific-linebreak = Always use system-independent line breaks such as th
 
 field-should-be-final = The attribute '{$name}' should be final.
 
-do-not-use-raw-types-exp = Generic Types should always have generics and never be used as raw types.
+do-not-use-raw-types = Generic Types should always have generics and never be used as raw types.
 
 avoid-labels = Labels should be avoided.
 
@@ -192,8 +192,8 @@ loop-should-be-while = This loop should be a while-loop: {$suggestion}
 # Naming
 bool-getter-name = For boolean getters it is recommended to use a verb as a prefix. For example '{$newName}' instead of '{$oldName}'.
 
-constants-name-exp = The name '{$name}' is non-descriptive for the value {$value}
-constants-name-exp-value = The value {$value} of the constant '{$name}' should not be in the name
+constants-name = The name '{$name}' is non-descriptive for the value {$value}
+constants-name-value = The value {$value} of the constant '{$name}' should not be in the name
 
 linguistic-naming-boolean = The name of '{$name}' indicates that it is/returns a boolean instead of '{$type}'.
 linguistic-naming-getter = The name of '{$name}' indicates that it returns a value, which is not the case.
@@ -230,14 +230,14 @@ method-should-be-abstract = '{$type}::{$method}' should be abstract and not prov
 
 method-should-be-static = The method '{$name}' should be static, because it does not access instance attributes or methods.
 
-utility-exp-final = Utility class is not final
-utility-exp-constructor = Utility classes must have a single private no-arg constructor
+utility-final = Utility class is not final
+utility-constructor = Utility classes must have a single private no-arg constructor
 
 static-field-should-be-instance = The static field '{$name}' must not be static.
 
-constants-class-exp = Constants should be saved in the class they are used in and not in a dedicated class.
+constants-class = Constants should be saved in the class they are used in and not in a dedicated class.
 
-empty-interface-exp = Interfaces should not be empty.
+empty-interface = Interfaces should not be empty.
 
 ui-input-separation = Input should not be spread over the program. Other use in {$first}.
 ui-output-separation = Output should not be spread over the program. Other use in {$first}.

@@ -97,7 +97,7 @@ public class MethodJavadocCheck extends IntegratedCheck {
                 addLocalProblem(
                     javadoc,
                     new LocalizedMessage(
-                        "javadoc-method-exp-param-missing",
+                        "javadoc-method-param-missing",
                         Map.of("param", param.getSimpleName())
                     ),
                     ProblemType.JAVADOC_MISSING_PARAMETER_TAG
@@ -111,7 +111,7 @@ public class MethodJavadocCheck extends IntegratedCheck {
                 addLocalProblem(
                     javadoc,
                     new LocalizedMessage(
-                        "javadoc-method-exp-param-unknown",
+                        "javadoc-method-param-unknown",
                         Map.of("param", tag)
                     ),
                     ProblemType.JAVADOC_UNKNOWN_PARAMETER_TAG

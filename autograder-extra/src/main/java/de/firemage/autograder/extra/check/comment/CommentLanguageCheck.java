@@ -57,7 +57,7 @@ public class CommentLanguageCheck extends IntegratedCheck {
                     case UNKNOWN -> {
                     }
                     default -> addLocalProblem(comment,
-                        new LocalizedMessage("comment-language-exp-invalid", Map.of("lang", language.language.name())),
+                        new LocalizedMessage("comment-language-invalid", Map.of("lang", language.language.name())),
                         ProblemType.INVALID_COMMENT_LANGUAGE);
                 }
             }
@@ -76,12 +76,12 @@ public class CommentLanguageCheck extends IntegratedCheck {
 
             addLocalProblem(bestEnglish,
                 new LocalizedMessage(
-                    "comment-language-exp-english",
+                    "comment-language-english",
                     Map.of("path", germanPosition.file().toString(), "line", String.valueOf(germanPosition.startLine()))
                 ), ProblemType.INCONSISTENT_COMMENT_LANGUAGE);
             addLocalProblem(bestGerman,
                 new LocalizedMessage(
-                    "comment-language-exp-german",
+                    "comment-language-german",
                     Map.of("path", englishPosition.file().toString(), "line",
                         String.valueOf(englishPosition.startLine()))
                 ), ProblemType.INCONSISTENT_COMMENT_LANGUAGE);

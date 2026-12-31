@@ -43,7 +43,7 @@ public class DoNotUseRawTypes extends IntegratedCheck {
                 if (isRawType(ctTypeReference)) {
                     addLocalProblem(
                         ctTypeReference,
-                        new LocalizedMessage("do-not-use-raw-types-exp"),
+                        new LocalizedMessage("do-not-use-raw-types"),
                         ProblemType.DO_NOT_USE_RAW_TYPES
                     );
                 }

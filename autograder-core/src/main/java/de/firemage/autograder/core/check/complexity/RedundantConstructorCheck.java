@@ -27,7 +27,7 @@ import java.util.function.Predicate;
 @ExecutableCheck(reportedProblems = {ProblemType.REDUNDANT_DEFAULT_CONSTRUCTOR})
 public class RedundantConstructorCheck extends IntegratedCheck {
     private static final Logger LOG = LoggerFactory.getLogger(RedundantConstructorCheck.class);
-    private static final Translatable MESSAGE = new LocalizedMessage("implicit-constructor-exp");
+    private static final Translatable MESSAGE = new LocalizedMessage("implicit-constructor");
 
     @Override
     protected void check(StaticAnalysis staticAnalysis) {
