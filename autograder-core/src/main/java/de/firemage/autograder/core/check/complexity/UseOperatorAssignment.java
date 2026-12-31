@@ -49,6 +49,8 @@ public class UseOperatorAssignment extends IntegratedCheck {
             BinaryOperatorKind.AND,
             BinaryOperatorKind.OR,
             BinaryOperatorKind.BITXOR,
+            BinaryOperatorKind.BITAND,
+            BinaryOperatorKind.BITOR,
             BinaryOperatorKind.MUL,
             BinaryOperatorKind.PLUS
         ).contains(binaryOperatorKind);
@@ -60,7 +62,8 @@ public class UseOperatorAssignment extends IntegratedCheck {
             BinaryOperatorKind.MINUS,
             BinaryOperatorKind.DIV,
             BinaryOperatorKind.SL,
-            BinaryOperatorKind.SR
+            BinaryOperatorKind.SR,
+            BinaryOperatorKind.USR
         ).contains(binaryOperatorKind));
     }
 
