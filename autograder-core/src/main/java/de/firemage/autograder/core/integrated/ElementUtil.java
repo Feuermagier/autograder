@@ -1,6 +1,9 @@
 package de.firemage.autograder.core.integrated;
 
+import spoon.javadoc.api.StandardJavadocTagType;
+import spoon.javadoc.api.elements.JavadocBlockTag;
 import spoon.javadoc.api.elements.JavadocElement;
+import spoon.javadoc.api.elements.JavadocReference;
 import spoon.javadoc.api.parsing.JavadocParser;
 import spoon.processing.FactoryAccessor;
 import spoon.reflect.code.CtCatch;
@@ -214,6 +217,25 @@ public final class ElementUtil {
             // The javadoc in question was:  "/**\n     * @param length the {@param string} and {@param value}.\n     */"
             return List.of();
         }
+    }
+
+    /**
+     * Returns the types of the throws and exception tags. Types that javadoc can not resolve are left out.
+     *
+     * @param javadoc the javadoc to search
+     * @return the documented exception types
+     */
+    public static List<CtTypeReference<?>> getDocumentedExceptions(CtJavaDoc javadoc) {
+        List<CtTypeReference<?>> exceptions = new ArrayList<>();
+        for (JavadocElement element : parseJavadoc(javadoc)) {
+            if (element instanceof JavadocBlockTag tag
+                && (tag.getTagType() == StandardJavadocTagType.THROWS || tag.getTagType() == StandardJavadocTagType.EXCEPTION)
+                && tag.getArgument(JavadocReference.class).map(JavadocReference::getReference).orElse(null)
+                    instanceof CtTypeReference<?> exception) {
+                exceptions.add(exception);
+            }
+        }
+        return exceptions;
     }
 
     private record IdentityKey<T>(T value) {

@@ -7,9 +7,6 @@ import de.firemage.autograder.core.integrated.ElementUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
-import spoon.javadoc.api.StandardJavadocTagType;
-import spoon.javadoc.api.elements.JavadocBlockTag;
-import spoon.javadoc.api.elements.JavadocReference;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.CtJavaDoc;
 import spoon.reflect.declaration.CtExecutable;
@@ -27,12 +24,8 @@ public class DocumentedExceptionNotThrown extends IntegratedCheck {
     }
 
     private void checkJavadoc(CtExecutable<?> method, CtJavaDoc javadoc) {
-        for (var element : ElementUtil.parseJavadoc(javadoc)) {
-            if (!(element instanceof JavadocBlockTag tag)
-                || (tag.getTagType() != StandardJavadocTagType.THROWS && tag.getTagType() != StandardJavadocTagType.EXCEPTION)
-                || !(tag.getArgument(JavadocReference.class).map(JavadocReference::getReference).orElse(null)
-                    instanceof CtTypeReference<?> documented)
-                || !isCheckedException(documented)) {
+        for (CtTypeReference<?> documented : ElementUtil.getDocumentedExceptions(javadoc)) {
+            if (!isCheckedException(documented)) {
                 continue;
             }
 

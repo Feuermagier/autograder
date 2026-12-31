@@ -33,7 +33,9 @@ public class ThrowsJavadocCheck extends IntegratedCheck {
 
         CtJavaDoc ctJavaDoc = doc.get();
 
-        Set<String> documentedExceptions = ctJavaDoc.getTags().stream()
+        List<CtTypeReference<?>> documentedTypes = ElementUtil.getDocumentedExceptions(ctJavaDoc);
+        // the javadoc parser fails on some invalid comments, then only the written names are known
+        Set<String> documentedNames = ctJavaDoc.getTags().stream()
                 .filter(tag -> (tag.getType() == CtJavaDocTag.TagType.THROWS || tag.getType() == CtJavaDocTag.TagType.EXCEPTION) && tag.getParam() != null)
                 .map(CtJavaDocTag::getParam)
                 .collect(Collectors.toSet());
@@ -52,7 +54,8 @@ public class ThrowsJavadocCheck extends IntegratedCheck {
                 CtTypeReference<?> thrownType = ctConstructorCall.getType();
                 String name = thrownType.getSimpleName();
 
-                if (!documentedExceptions.contains(name)) {
+                if (!documentedNames.contains(name)
+                    && documentedTypes.stream().noneMatch(thrownType::isSubtypeOf)) {
                     addLocalProblem(
                             ctThrow,
                             new LocalizedMessage("javadoc-undocumented-throws", Map.of("exp", name)),
