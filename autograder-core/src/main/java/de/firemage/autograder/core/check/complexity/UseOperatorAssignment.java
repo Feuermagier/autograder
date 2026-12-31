@@ -61,57 +61,67 @@ public class UseOperatorAssignment extends IntegratedCheck {
         ).contains(binaryOperatorKind));
     }
 
+    // an operand with the operator in front of it, for example `- b` in `a - b`
+    private record Operand(BinaryOperatorKind operator, CtExpression<?> expression) {
+        // `a - b + c` is `a -= b - c` and `a / b / c` is `a /= b * c`
+        private Operand invert() {
+            BinaryOperatorKind inverted = switch (this.operator) {
+                case PLUS -> BinaryOperatorKind.MINUS;
+                case MINUS -> BinaryOperatorKind.PLUS;
+                case DIV -> BinaryOperatorKind.MUL;
+                default -> this.operator;
+            };
+            return new Operand(inverted, this.expression);
+        }
+    }
+
+    private static boolean isSum(CtBinaryOperator<?> ctBinaryOperator) {
+        return (ctBinaryOperator.getKind() == BinaryOperatorKind.PLUS || ctBinaryOperator.getKind() == BinaryOperatorKind.MINUS)
+               && isCommutativeType(ctBinaryOperator);
+    }
+
+    // `+` and `-` of numbers form one chain, `%` and shifts are never chains
+    private static boolean isSameChain(CtBinaryOperator<?> parent, CtBinaryOperator<?> child) {
+        if (!child.getTypeCasts().isEmpty()) {
+            return false;
+        }
+
+        if (isSum(parent)) {
+            return isSum(child);
+        }
+
+        BinaryOperatorKind kind = parent.getKind();
+        return child.getKind() == kind && (isCommutative(kind) || kind == BinaryOperatorKind.DIV);
+    }
+
     /**
-     * Splits a {@link CtBinaryOperator} at the given {@link BinaryOperatorKind}. This is useful for expressions like
-     * `a + b + c + d` which would be split into `a`, `b`, `c`, and `d` when splitting at `BinaryOperatorKind.PLUS`.
+     * Splits a {@link CtBinaryOperator} into the operands of its chain. This is useful for expressions like
+     * `a + b - c + d` which would be split into `a`, `+ b`, `- c`, and `+ d`.
      *
      * @param ctBinaryOperator the binary operator to split
-     * @param binaryOperatorKind the kind of operator to split at
-     * @return a list of expressions or empty if the operator kind does not match
+     * @return a list of operands, the first one counts as added
      */
-    private static List<CtExpression<?>> splitCtBinaryOperator(CtBinaryOperator<?> ctBinaryOperator, BinaryOperatorKind binaryOperatorKind) {
-        if (ctBinaryOperator.getKind() != binaryOperatorKind) {
-            return List.of();
-        }
-
-        List<CtExpression<?>> result = new ArrayList<>();
+    private static List<Operand> splitCtBinaryOperator(CtBinaryOperator<?> ctBinaryOperator) {
+        List<Operand> result = new ArrayList<>();
 
         var leftHandOperand = ctBinaryOperator.getLeftHandOperand();
-        var rightHandOperand = ctBinaryOperator.getRightHandOperand();
-
-        if (leftHandOperand instanceof CtBinaryOperator<?> leftBinaryOperator && leftBinaryOperator.getKind() == binaryOperatorKind) {
-            result.addAll(splitCtBinaryOperator(leftBinaryOperator, binaryOperatorKind));
+        if (leftHandOperand instanceof CtBinaryOperator<?> leftBinaryOperator && isSameChain(ctBinaryOperator, leftBinaryOperator)) {
+            result.addAll(splitCtBinaryOperator(leftBinaryOperator));
         } else {
-            result.add(leftHandOperand);
+            result.add(new Operand(BinaryOperatorKind.PLUS, leftHandOperand));
         }
 
-        if (rightHandOperand instanceof CtBinaryOperator<?> rightBinaryOperator && rightBinaryOperator.getKind() == binaryOperatorKind) {
-            result.addAll(splitCtBinaryOperator(rightBinaryOperator, binaryOperatorKind));
-        } else {
-            result.add(rightHandOperand);
-        }
-
+        result.add(new Operand(ctBinaryOperator.getKind(), ctBinaryOperator.getRightHandOperand()));
         return result;
     }
 
-    private static CtExpression<?> joinCtBinaryOperator(
-        List<? extends CtExpression<?>> parts,
-        BinaryOperatorKind binaryOperatorKind
-    ) {
-        if (parts.isEmpty()) {
-            throw new IllegalStateException("parts should not be empty");
+    private static CtExpression<?> joinCtBinaryOperator(List<Operand> operands) {
+        CtExpression<?> result = operands.getFirst().expression();
+        for (Operand operand : operands.subList(1, operands.size())) {
+            result = FactoryUtil.createBinaryOperator(result, operand.expression(), operand.operator());
         }
 
-        if (parts.size() == 1) {
-            return parts.getFirst();
-        }
-
-        CtExpression<?> left = parts.getFirst();
-        for (CtExpression<?> right : parts.subList(1, parts.size())) {
-            left = FactoryUtil.createBinaryOperator(left, right, binaryOperatorKind);
-        }
-
-        return left;
+        return result;
     }
 
     private static CtExpression<?> foldCtAssignment(CtAssignment<?, ?> ctAssignment) {
@@ -135,12 +145,9 @@ public class UseOperatorAssignment extends IntegratedCheck {
         }
 
         // To support for example `a = b + c + a + d`, we split it by the operator
-        List<CtExpression<?>> parts = splitCtBinaryOperator(ctBinaryOperator, operator);
-        if (parts.isEmpty()) {
-            return ctAssignment;
-        }
+        List<Operand> parts = splitCtBinaryOperator(ctBinaryOperator);
 
-        List<CtExpression<?>> rightSide = new ArrayList<>();
+        List<Operand> rightSide = new ArrayList<>();
         // This finds the first index where the lhs occurs in the parts (if it does)
         int matchingIndex = -1;
         for (int i = 0; i < parts.size(); i++) {
@@ -148,7 +155,8 @@ public class UseOperatorAssignment extends IntegratedCheck {
             // Directly using equals does not work, because things that are supposed to be equal,
             // are not. The .toString() comparison is a temporary solution, until the structural
             // equality code becomes usable for this use-case.
-            if (matchingIndex == -1 && lhs.toString().equals(part.toString())) {
+            // A subtracted lhs does not count, `a = b - a` can not be written with `-=`.
+            if (matchingIndex == -1 && part.operator() != BinaryOperatorKind.MINUS && lhs.toString().equals(part.expression().toString())) {
                 matchingIndex = i;
                 continue;
             }
@@ -167,16 +175,22 @@ public class UseOperatorAssignment extends IntegratedCheck {
         // can not be optimized to
         // str1 += str2 + str3;
         //
-        // If the variables were numbers, this would be okay to do.
+        // If the variables were numbers, this would be okay to do. So the position does not matter in a sum.
 
-        if (matchingIndex != 0 && (!isCommutative(operator) || !isCommutativeType(lhs))) {
+        if (matchingIndex != 0 && !isSum(ctBinaryOperator) && (!isCommutative(operator) || !isCommutativeType(lhs))) {
             return ctAssignment;
+        }
+
+        // the first remaining operand decides the operator of a sum
+        BinaryOperatorKind assignmentOperator = isSum(ctBinaryOperator) ? rightSide.getFirst().operator() : operator;
+        if (assignmentOperator == BinaryOperatorKind.MINUS || assignmentOperator == BinaryOperatorKind.DIV) {
+            rightSide.replaceAll(Operand::invert);
         }
 
         return FactoryUtil.createOperatorAssignment(
             lhs,
-            joinCtBinaryOperator(rightSide, operator),
-            operator
+            joinCtBinaryOperator(rightSide),
+            assignmentOperator
         );
     }
 
