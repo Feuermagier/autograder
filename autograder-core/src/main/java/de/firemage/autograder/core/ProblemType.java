@@ -70,6 +70,12 @@ public enum ProblemType implements AbstractProblemType {
     DUPLICATE_IF_BLOCK,
 
     /**
+     * Reports switch cases with the same body that could be combined into one case.
+     */
+    @HasFalsePositives
+    DUPLICATE_SWITCH_CASE,
+
+    /**
      * Reports unused assignments
      */
     @HasFalsePositives
