@@ -782,6 +782,12 @@ public enum ProblemType implements AbstractProblemType {
     USE_CONTAINS,
 
     /**
+     * Reports loops that count the elements equal to a value, which could be replaced with a call to Collections#frequency.
+     */
+    @HasFalsePositives
+    USE_COLLECTIONS_FREQUENCY,
+
+    /**
      * Reports abstract classes that do not have any abstract methods.
      */
     @HasFalsePositives

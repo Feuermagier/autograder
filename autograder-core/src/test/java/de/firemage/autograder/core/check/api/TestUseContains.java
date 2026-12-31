@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class TestUseContains extends AbstractCheckTest {
     private static final List<ProblemType> PROBLEM_TYPES = List.of(ProblemType.USE_CONTAINS);
+    private static final List<ProblemType> PROBLEM_TYPES_FREQUENCY = List.of(ProblemType.USE_COLLECTIONS_FREQUENCY);
 
     private void assertEqualsContains(Problem problem, String suggestion) {
         assertEquals(
@@ -329,6 +330,96 @@ class TestUseContains extends AbstractCheckTest {
             }
             """
         ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCountInArray() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+            public class Main {
+                private int count = 0;
+
+                int count(String[] names, String value) {
+                    for (String name : names) {
+                        if (name.equals(value)) {
+                            count++;
+                        }
+                    }
+                    return count;
+                }
+
+                public static void main(String[] args) {}
+            }
+            """
+        ), PROBLEM_TYPES_FREQUENCY);
+
+        assertEqualsContains(problems.next(), "Collections.frequency(Arrays.asList(names), value)");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCountWithOperatorAssignment() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+            import java.util.List;
+
+            public class Main {
+                int count(List<String> names, String value) {
+                    int count = 0;
+                    for (String name : names) {
+                        if (name.equals(value)) {
+                            count += 1;
+                        }
+                    }
+                    return count;
+                }
+
+                public static void main(String[] args) {}
+            }
+            """
+        ), PROBLEM_TYPES_FREQUENCY);
+
+        assertEqualsContains(problems.next(), "Collections.frequency(names, value)");
+        problems.assertExhausted();
+    }
+
+    // the value changes while the loop counts, += on a String only appends
+    @Test
+    void testCounterInValueOrString() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+            import java.util.List;
+
+            public class Main {
+                int count(List<Integer> numbers) {
+                    int count = 0;
+                    for (Integer number : numbers) {
+                        if (number.equals(count)) {
+                            count++;
+                        }
+                    }
+                    return count;
+                }
+
+                String concatenate(List<String> names, String value) {
+                    String text = "";
+                    for (String name : names) {
+                        if (name.equals(value)) {
+                            text += 1;
+                        }
+                    }
+                    return text;
+                }
+
+                public static void main(String[] args) {}
+            }
+            """
+        ), PROBLEM_TYPES_FREQUENCY);
 
         problems.assertExhausted();
     }

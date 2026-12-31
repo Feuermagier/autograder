@@ -10,6 +10,7 @@ import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
 import de.firemage.autograder.core.integrated.UsesFinder;
+import de.firemage.autograder.core.integrated.VariableUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.BinaryOperatorKind;
 import spoon.reflect.code.CtAssignment;
@@ -23,16 +24,20 @@ import spoon.reflect.code.CtOperatorAssignment;
 import spoon.reflect.code.CtReturn;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtThrow;
+import spoon.reflect.code.CtUnaryOperator;
 import spoon.reflect.code.CtVariableAccess;
 import spoon.reflect.code.CtVariableWrite;
+import spoon.reflect.code.UnaryOperatorKind;
+import spoon.reflect.declaration.CtVariable;
 import spoon.reflect.reference.CtArrayTypeReference;
 import spoon.reflect.reference.CtTypeReference;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-@ExecutableCheck(reportedProblems = {ProblemType.USE_CONTAINS})
+@ExecutableCheck(reportedProblems = {ProblemType.USE_CONTAINS, ProblemType.USE_COLLECTIONS_FREQUENCY})
 public class UseContains extends IntegratedCheck {
     // the value compared with the element, if the condition is true exactly for the elements contains looks for
     private static CtExpression<?> findSearchedValue(CtExpression<Boolean> condition, CtVariableAccess<?> elementAccess) {
@@ -67,6 +72,26 @@ public class UseContains extends IntegratedCheck {
         };
     }
 
+    // the declaration of the variable that the statement increments by one, for example count++ or count += 1
+    private static CtVariable<?> findIncrementedVariable(CtStatement statement) {
+        CtExpression<?> incremented = switch (statement) {
+            case CtUnaryOperator<?> ctUnaryOperator
+                when Set.of(UnaryOperatorKind.PREINC, UnaryOperatorKind.POSTINC).contains(ctUnaryOperator.getKind()) ->
+                ctUnaryOperator.getOperand();
+            // += on a String appends the 1
+            case CtOperatorAssignment<?, ?> ctAssignment
+                when ctAssignment.getKind() == BinaryOperatorKind.PLUS
+                && ctAssignment.getAssigned().getType().isPrimitive()
+                && ExpressionUtil.isIntegerLiteral(ctAssignment.getAssignment(), 1) ->
+                ctAssignment.getAssigned();
+            default -> null;
+        };
+
+        return incremented instanceof CtVariableAccess<?> ctVariableAccess
+            ? VariableUtil.getVariableDeclaration(ctVariableAccess.getVariable())
+            : null;
+    }
+
     private void checkContains(CtForEach ctForEach) {
         CtTypeReference<?> type = ctForEach.getExpression().getType();
         String iterable = ctForEach.getExpression().toString();
@@ -83,8 +108,13 @@ public class UseContains extends IntegratedCheck {
         List<CtStatement> statements = StatementUtil.getEffectiveStatements(ctForEach.getBody());
         if (statements.size() != 1
             || !(statements.getFirst() instanceof CtIf ctIf)
-            || ctIf.getElseStatement() != null
-            || !isEnoughToRunOnce(StatementUtil.getEffectiveStatements(ctIf.getThenStatement()))) {
+            || ctIf.getElseStatement() != null) {
+            return;
+        }
+
+        List<CtStatement> thenStatements = StatementUtil.getEffectiveStatements(ctIf.getThenStatement());
+        CtVariable<?> counter = thenStatements.size() == 1 ? findIncrementedVariable(thenStatements.getFirst()) : null;
+        if (counter == null && !isEnoughToRunOnce(thenStatements)) {
             return;
         }
 
@@ -100,13 +130,18 @@ public class UseContains extends IntegratedCheck {
             return;
         }
 
+        // the value would change while the loop counts
+        if (counter != null && UsesFinder.variableUses(counter).nestedIn(value).hasAny()) {
+            return;
+        }
+
+        String suggestion = (counter == null ? "%s.contains(%s)" : "Collections.frequency(%s, %s)")
+            .formatted(iterable, value);
+        ProblemType problemType = counter == null ? ProblemType.USE_CONTAINS : ProblemType.USE_COLLECTIONS_FREQUENCY;
         this.addLocalProblem(
             ctForEach,
-            new LocalizedMessage(
-                "common-reimplementation",
-                Map.of("suggestion", "%s.contains(%s)".formatted(iterable, value))
-            ),
-            ProblemType.USE_CONTAINS
+            new LocalizedMessage("common-reimplementation", Map.of("suggestion", suggestion)),
+            problemType
         );
     }
 
