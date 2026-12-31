@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.exceptions;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ElementUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
@@ -44,7 +45,10 @@ public class ExceptionControlFlowCheck extends IntegratedCheck {
         ctTry.getBody().accept(new CtScanner() {
             @Override
             public void visitCtThrow(CtThrow throwStatement) {
-                thrownExceptions.add(throwStatement.getThrownExpression().getType());
+                CtTypeReference<?> thrownType = throwStatement.getThrownExpression().getType();
+                if (ElementUtil.escapes(throwStatement, ctTry)) {
+                    thrownExceptions.add(thrownType);
+                }
                 super.visitCtThrow(throwStatement);
             }
         });

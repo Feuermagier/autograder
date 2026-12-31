@@ -3,6 +3,8 @@ package de.firemage.autograder.core.integrated;
 import spoon.javadoc.api.elements.JavadocElement;
 import spoon.javadoc.api.parsing.JavadocParser;
 import spoon.processing.FactoryAccessor;
+import spoon.reflect.code.CtCatch;
+import spoon.reflect.code.CtCatchVariable;
 import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.code.CtExecutableReferenceExpression;
 import spoon.reflect.code.CtExpression;
@@ -10,6 +12,7 @@ import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtJavaDoc;
 import spoon.reflect.code.CtNewClass;
 import spoon.reflect.code.CtThrow;
+import spoon.reflect.code.CtTry;
 import spoon.reflect.cu.SourcePosition;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtExecutable;
@@ -36,6 +39,35 @@ public final class ElementUtil {
     private ElementUtil() {
     }
 
+
+    /**
+     * Whether the thrown exception leaves the scope, which is an executable or the body of a try statement. It does not
+     * leave the scope if it is caught in between or thrown in another executable, like a lambda.
+     *
+     * @param statement the throw statement inside the scope
+     * @param scope the executable or try statement to leave
+     * @return true if the exception leaves the scope
+     */
+    public static boolean escapes(CtThrow statement, CtElement scope) {
+        CtTypeReference<?> thrownType = statement.getThrownExpression().getType();
+        CtElement child = statement;
+        for (CtElement parent : parents(statement)) {
+            if (parent == scope || parent instanceof CtExecutable<?>) {
+                return parent == scope;
+            }
+            // A try's handlers only catch exceptions from its body, including nested blocks.
+            if (parent instanceof CtTry tryStatement && child == tryStatement.getBody()
+                && tryStatement.getCatchers().stream()
+                    .map(CtCatch::getParameter)
+                    .map(CtCatchVariable::getMultiTypes)
+                    .flatMap(List::stream)
+                    .anyMatch(thrownType::isSubtypeOf)) {
+                return false;
+            }
+            child = parent;
+        }
+        return false;
+    }
 
     /**
      * Returns the types thrown by the element. These are the types of its throw statements and the types declared by
