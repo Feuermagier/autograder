@@ -211,7 +211,7 @@ package-naming-convention = Der Name eines Pakets sollte am besten ein Wort sein
 variable-redundant-number-suffix = Der Bezeichner '{$name}' enthält eine unnötige Zahl am Ende.
 
 # OOP
-concrete-collection = Der Typ '{$type}' sollte durch eine Schnittstelle wie zum Beispiel 'List' oder 'Set' ersetzt werden.
+concrete-collection = Der Typ '{$type}' sollte durch eine Schnittstelle wie zum Beispiel 'List', 'Set' oder 'Map' ersetzt werden.
 
 leaked-collection-return = Die Methode '{$method}' gibt eine Referenz zu dem Feld '{$field}' zurück. Dadurch ist es möglich das Feld von außerhalb zu verändern. Gebe stattdessen eine Kopie zurück.
 leaked-collection-constructor = Der Konstruktor '{$signature}' weist dem Feld '{$field}' eine Referenz zu, dadurch ist es möglich das Feld von außerhalb zu verändern. Weise stattdessen eine Kopie dem Feld zu.

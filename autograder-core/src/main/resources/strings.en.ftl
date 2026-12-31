@@ -214,7 +214,7 @@ package-naming-convention = The name of a package should be a single word and al
 variable-redundant-number-suffix = The identifier '{$name}' has a redundant number at the end.
 
 # OOP
-concrete-collection = The type '{$type}' should be replaced by an interface like 'List' or 'Set'.
+concrete-collection = The type '{$type}' should be replaced by an interface like 'List', 'Set' or 'Map'.
 
 leaked-collection-return = The method '{$method}' returns a reference to the field '{$field}'.
                            This allows the field to be modified from the outside.
