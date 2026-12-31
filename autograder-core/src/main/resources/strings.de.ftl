@@ -222,6 +222,8 @@ method-should-be-abstract = '{$type}::{$method}' sollte abstrakt sein, anstatt e
 method-should-be-static = Die Methode '{$name}' sollte statisch sein, da sie auf keine Instanzattribute oder Methoden zugreift.
 parameter-should-be-attribute = Der Parameter '{$name}' ist immer dasselbe Objekt und wird an {$count} Methoden übergeben. Er sollte stattdessen ein Attribut sein.
 
+parameter-group-should-be-class = Die Parameter '{$parameters}' werden gemeinsam an die Methoden '{$methods}' übergeben. Sie gehören zusammen und sollten in einer Klasse zusammengefasst werden.
+
 utility-final = Utility-Klasse ist nicht final
 utility-constructor = Utility-Klassen müssen genau einen privaten und parameterlosen Konstruktor haben
 

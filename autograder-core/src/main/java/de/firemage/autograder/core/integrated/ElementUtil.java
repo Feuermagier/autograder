@@ -28,6 +28,7 @@ import spoon.reflect.visitor.CtScanner;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -40,6 +41,11 @@ import java.util.Set;
 import java.util.function.Function;
 
 public final class ElementUtil {
+    // The source start is only unique within one file, so the file is compared first.
+    public static final Comparator<CtElement> SOURCE_ORDER = Comparator
+        .comparing((CtElement ctElement) -> ctElement.getPosition().getFile().getPath())
+        .thenComparingInt(ctElement -> ctElement.getPosition().getSourceStart());
+
     private ElementUtil() {
     }
 

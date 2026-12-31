@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.oop;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ElementUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.MethodUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
@@ -27,7 +28,6 @@ import spoon.reflect.declaration.CtVariable;
 import spoon.reflect.reference.CtArrayTypeReference;
 import spoon.reflect.reference.CtTypeReference;
 
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +37,6 @@ import java.util.stream.Stream;
 @ExecutableCheck(reportedProblems = { ProblemType.PARAMETER_SHOULD_BE_ATTRIBUTE })
 public class ParameterShouldBeAttribute extends IntegratedCheck {
     private static final int MINIMUM_METHOD_COUNT = 4;
-
-    private record ParameterKey(String name, CtTypeReference<?> type) {}
 
     private static boolean isPossibleAttribute(CtTypeReference<?> type) {
         // a one dimensional array holds a list of values, a two dimensional array like char[][] can be a board
@@ -147,7 +145,7 @@ public class ParameterShouldBeAttribute extends IntegratedCheck {
                     .flatMap(ctMethod -> ctMethod.getParameters().stream())
                     .filter(ctParameter -> !ctParameter.isVarArgs() && isPossibleAttribute(ctParameter.getType()))
                     .collect(Collectors.groupingBy(
-                        ctParameter -> new ParameterKey(ctParameter.getSimpleName(), ctParameter.getType()),
+                        ParameterKey::of,
                         LinkedHashMap::new,
                         Collectors.toList()
                     ));
@@ -155,7 +153,7 @@ public class ParameterShouldBeAttribute extends IntegratedCheck {
                 for (List<CtParameter<?>> group : groups.values()) {
                     if (group.size() >= MINIMUM_METHOD_COUNT && isSameObjectInAllCalls(ctType, group)) {
                         CtParameter<?> first = group.stream()
-                            .min(Comparator.comparingInt((CtParameter<?> ctParameter) -> ctParameter.getPosition().getSourceStart()))
+                            .min(ElementUtil.SOURCE_ORDER)
                             .orElseThrow();
 
                         addLocalProblem(

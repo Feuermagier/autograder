@@ -22,7 +22,6 @@ import spoon.reflect.path.CtRole;
 import java.io.Console;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
@@ -30,11 +29,6 @@ import java.util.stream.Stream;
 
 @ExecutableCheck(reportedProblems = { ProblemType.UI_INPUT_SEPARATION, ProblemType.UI_OUTPUT_SEPARATION })
 public class IOUISeparation extends IntegratedCheck {
-    // The source start is only unique within one file, so the file is compared first.
-    private static final Comparator<CtElement> SOURCE_ORDER = Comparator
-        .comparing((CtElement ctElement) -> ctElement.getPosition().getFile().getPath())
-        .thenComparingInt(ctElement -> ctElement.getPosition().getSourceStart());
-
     private static boolean isCalledOn(CtElement use) {
         return use.getRoleInParent() == CtRole.TARGET;
     }
@@ -165,11 +159,11 @@ public class IOUISeparation extends IntegratedCheck {
         Factory factory = staticAnalysis.getFactory();
         List<CtElement> inputUses = findInputUses(factory)
             .filter(this::notInMainClass)
-            .sorted(SOURCE_ORDER)
+            .sorted(ElementUtil.SOURCE_ORDER)
             .toList();
         List<CtElement> outputUses = findOutputUses(factory)
             .filter(this::notInMainClass)
-            .sorted(SOURCE_ORDER)
+            .sorted(ElementUtil.SOURCE_ORDER)
             .toList();
 
         if (!isAllowedLocation(requireSameClass, inputUses)) {

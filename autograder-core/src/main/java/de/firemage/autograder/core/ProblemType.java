@@ -800,6 +800,12 @@ public enum ProblemType implements AbstractProblemType {
     PARAMETER_SHOULD_BE_ATTRIBUTE,
 
     /**
+     * Reports parameters that are passed together to several methods, because they belong together in a class.
+     */
+    @HasFalsePositives
+    PARAMETER_GROUP_SHOULD_BE_CLASS,
+
+    /**
      * Reports abstract classes that do not have any abstract methods.
      */
     @HasFalsePositives

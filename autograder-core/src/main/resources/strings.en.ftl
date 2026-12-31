@@ -231,6 +231,8 @@ method-should-be-abstract = '{$type}::{$method}' should be abstract and not prov
 method-should-be-static = The method '{$name}' should be static, because it does not access instance attributes or methods.
 parameter-should-be-attribute = The parameter '{$name}' is always the same object, and it is passed to {$count} methods. It should be an attribute instead.
 
+parameter-group-should-be-class = The parameters '{$parameters}' are passed together to the methods '{$methods}'. They belong together and should be combined in a class.
+
 utility-final = Utility class is not final
 utility-constructor = Utility classes must have a single private no-arg constructor
 
