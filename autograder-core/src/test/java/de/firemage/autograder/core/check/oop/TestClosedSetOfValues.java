@@ -588,6 +588,247 @@ class TestClosedSetOfValues extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testVoidReturnInLambda() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public String getDayOfWeek(int day) { /*# not ok #*/
+                        Runnable logger = () -> {
+                            if (day < 0) {
+                                return;
+                            }
+                            System.out.println("Day: " + day);
+                        };
+                        logger.run();
+
+                        if (day == 1) {
+                            return "monday";
+                        }
+
+                        if (day == 2) {
+                            return "tuesday";
+                        }
+
+                        if (day == 3) {
+                            return "wednesday";
+                        }
+
+                        throw new IllegalArgumentException("Invalid day: " + day);
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertClosedSetMethod(problems.next(), "\"monday\", \"tuesday\", \"wednesday\"");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testValuesOfLambdaNotCounted() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.function.Supplier;
+
+                public class Test {
+                    public String getDayOfWeek(int day) { /*# not ok #*/
+                        Supplier<String> weekend = () -> {
+                            if (day == 1) {
+                                return "saturday";
+                            }
+
+                            return "sunday";
+                        };
+
+                        if (day == 1) {
+                            return "monday";
+                        }
+
+                        if (day == 2) {
+                            return "tuesday";
+                        }
+
+                        return "wednesday";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertClosedSetMethod(problems.next(), "\"monday\", \"tuesday\", \"wednesday\"");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testValuesOfAnonymousClassNotCounted() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.function.Supplier;
+
+                public class Test {
+                    public String getDayOfWeek(int day) { /*# not ok #*/
+                        Supplier<String> weekend = new Supplier<String>() {
+                            @Override
+                            public String get() {
+                                if (day == 1) {
+                                    return "saturday";
+                                }
+
+                                return "sunday";
+                            }
+                        };
+
+                        if (day == 1) {
+                            return "monday";
+                        }
+
+                        if (day == 2) {
+                            return "tuesday";
+                        }
+
+                        return "wednesday";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertClosedSetMethod(problems.next(), "\"monday\", \"tuesday\", \"wednesday\"");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testSwitchOverConstantsOfDifferentClasses() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                Map.entry(
+                    "Tile",
+                    """
+                    public class Tile {
+                        public static final char OBSTACLE_REPRESENTATION = 'O';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "PathTile",
+                    """
+                    public class PathTile extends Tile {
+                        public static final char REPRESENTATION = 'P';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "ForestTile",
+                    """
+                    public class ForestTile extends Tile {
+                        public static final char REPRESENTATION = 'F';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "Test",
+                    """
+                        public class Test {
+                            public static Tile create(char repr) {
+                                return switch (Character.toUpperCase(repr)) {
+                                    case PathTile.REPRESENTATION -> {
+                                        System.out.println("path");
+                                        yield new PathTile();
+                                    }
+                                    case Tile.OBSTACLE_REPRESENTATION -> new Tile();
+                                    case ForestTile.REPRESENTATION -> new ForestTile();
+                                    default -> null;
+                                };
+                            }
+                        }
+                        """
+                )
+            )
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testSwitchOverConstantsOfOneClassAndAnotherClass() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                Map.entry(
+                    "Tile",
+                    """
+                    public class Tile {
+                        public static final char PATH = 'P';
+                        public static final char FOREST = 'F';
+                        public static final char TARGET = 'T';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "Obstacle",
+                    """
+                    public class Obstacle {
+                        public static final char REPRESENTATION = 'O';
+                    }
+                    """
+                ),
+                Map.entry(
+                    "Test",
+                    """
+                        public class Test {
+                            public static String name(char repr) {
+                                return switch (repr) {
+                                    case Tile.PATH -> {
+                                        System.out.println("path");
+                                        yield "path";
+                                    }
+                                    case Tile.FOREST -> "forest";
+                                    case Tile.TARGET -> "target";
+                                    case Obstacle.REPRESENTATION -> "obstacle";
+                                    default -> null;
+                                };
+                            }
+                        }
+                        """
+                )
+            )
+        ), PROBLEM_TYPES);
+
+        assertClosedSetSwitch(problems.next(), "'P', 'F', 'T', 'O'");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testSwitchOnCastCharacter() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    void run(char character) {
+                        switch ((int) character) {
+                            case 'a':
+                                System.out.println("a");
+                                break;
+                            case 'b':
+                                System.out.println("b");
+                                break;
+                            case 'c':
+                                System.out.println("c");
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertClosedSetSwitch(problems.next(), "'a', 'b', 'c'");
+        problems.assertExhausted();
+    }
 }
-
-

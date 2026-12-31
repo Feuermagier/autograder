@@ -28,7 +28,7 @@ class TestMethodJavadocCheck extends AbstractCheckTest {
     void assertEqualsMissing(Problem problem, String param) {
         assertEquals(
             this.linter.translateMessage(new LocalizedMessage(
-                "javadoc-method-exp-param-missing",
+                "javadoc-method-param-missing",
                 Map.of("param", param)
             )),
             this.linter.translateMessage(problem.getExplanation())
@@ -38,7 +38,7 @@ class TestMethodJavadocCheck extends AbstractCheckTest {
     void assertEqualsUnknownParam(Problem problem, String param) {
         assertEquals(
             this.linter.translateMessage(new LocalizedMessage(
-                "javadoc-method-exp-param-unknown",
+                "javadoc-method-param-unknown",
                 Map.of("param", param)
             )),
             this.linter.translateMessage(problem.getExplanation())

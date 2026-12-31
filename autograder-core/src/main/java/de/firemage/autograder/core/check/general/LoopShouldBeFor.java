@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.general;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.FactoryUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StatementUtil;
@@ -56,7 +57,7 @@ public class LoopShouldBeFor extends IntegratedCheck {
             String result = "%n%s".formatted(this.ctFor);
 
             if (this.beforeLoop != null) {
-                result = "%n%s%s".formatted(this.beforeLoop, result);
+                result = "%n%s;%s".formatted(this.beforeLoop, result);
             }
 
             return result;
@@ -70,7 +71,7 @@ public class LoopShouldBeFor extends IntegratedCheck {
     ) {
         Factory factory = targetExpression.getFactory();
         CtFieldReference<?> fieldReference = factory.createFieldReference();
-        fieldReference.setDeclaringType(targetExpression.getType().clone());
+        fieldReference.setDeclaringType(ExpressionUtil.getExpressionType(targetExpression).clone());
         fieldReference.setSimpleName(fieldName);
 
         CtFieldRead fieldRead = factory.createFieldRead();
@@ -180,10 +181,10 @@ public class LoopShouldBeFor extends IntegratedCheck {
             Factory factory = ctLoop.getFactory();
             CtExpression<?> upperBound;
 
-            if (ctForEach.getExpression().getType().isArray()) {
+            if (ExpressionUtil.getExpressionType(ctForEach.getExpression()).isArray()) {
                 upperBound = createUncheckedFieldRead(ctForEach.getExpression(), "length");
             } else {
-                var methods = ctForEach.getExpression().getType().getTypeDeclaration().getMethodsByName("size");
+                var methods = ExpressionUtil.getExpressionType(ctForEach.getExpression()).getTypeDeclaration().getMethodsByName("size");
                 if (methods.isEmpty()) {
                     return null;
                 }

@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.complexity;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.FactoryUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
@@ -96,6 +97,10 @@ public class RepeatedMathOperationCheck extends IntegratedCheck {
             }
 
             List<CtExpression<?>> operands = splitOperator(ctBinaryOperator, this.kind);
+            // merging reorders the operands, so a side effect in one of them could change another one
+            if (!operands.stream().allMatch(ExpressionUtil::isSideEffectFree)) {
+                return ctBinaryOperator;
+            }
 
             Map<CtExpression<?>, Integer> occurrences = operands.stream()
                 .collect(Collectors.toMap(o -> o, o -> 1, Integer::sum, LinkedHashMap::new));
@@ -151,7 +156,7 @@ public class RepeatedMathOperationCheck extends IntegratedCheck {
                         plusOptimizations.addAndGet(1);
                         return FactoryUtil.createBinaryOperator(
                             expression,
-                            FactoryUtil.makeLiteralNumber(expression.getType(), count),
+                            FactoryUtil.makeLiteralNumber(ExpressionUtil.getExpressionType(expression), count),
                             BinaryOperatorKind.MUL
                         );
                     }
@@ -198,8 +203,8 @@ public class RepeatedMathOperationCheck extends IntegratedCheck {
 
         if (expression instanceof CtBinaryOperator<?> operator && operator.getKind() == kind) {
             // '+' can also be used on Strings, but String operations are not associative
-            if (TypeUtil.isString(operator.getLeftHandOperand().getType()) ||
-                TypeUtil.isString(operator.getRightHandOperand().getType())) {
+            if (TypeUtil.isString(ExpressionUtil.getExpressionType(operator.getLeftHandOperand())) ||
+                TypeUtil.isString(ExpressionUtil.getExpressionType(operator.getRightHandOperand()))) {
                 return Map.of();
             }
 

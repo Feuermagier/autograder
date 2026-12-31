@@ -18,6 +18,7 @@ import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtIf;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLiteral;
+import spoon.reflect.code.CtOperatorAssignment;
 import spoon.reflect.code.CtReturn;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtTypeAccess;
@@ -65,7 +66,8 @@ public class MathReimplementation extends IntegratedCheck {
     private static Optional<CtExpression<?>> getPow2(CtExpression<?> ctExpression) {
         if (ctExpression instanceof CtBinaryOperator<?> ctBinaryOperator
             && ctBinaryOperator.getLeftHandOperand().equals(ctBinaryOperator.getRightHandOperand())
-            && ctBinaryOperator.getKind() == BinaryOperatorKind.MUL) {
+            && ctBinaryOperator.getKind() == BinaryOperatorKind.MUL
+            && ExpressionUtil.isSideEffectFree(ctBinaryOperator.getLeftHandOperand())) {
             return Optional.of(ctBinaryOperator.getLeftHandOperand());
         }
 
@@ -158,6 +160,13 @@ public class MathReimplementation extends IntegratedCheck {
         return uncast.equals(operand);
     }
 
+    // Math.max and Math.min return int for byte, short and char, and long for long operands.
+    private static String getMaxMinCast(CtTypeReference<?> targetType, boolean usesLong) {
+        boolean needsCast = TypeUtil.isTypeEqualTo(targetType, byte.class, short.class, char.class)
+            || (usesLong && TypeUtil.isTypeEqualTo(targetType, int.class));
+        return needsCast ? "(" + targetType.getSimpleName() + ") " : "";
+    }
+
     private void checkMaxMinReturn(CtIf ctIf, CtReturn<?> thenReturn) {
         CtStatement alternative = StatementUtil.unwrapStatement(ctIf.getElseStatement());
         if (alternative == null) {
@@ -202,9 +211,7 @@ public class MathReimplementation extends IntegratedCheck {
 
         // The integral Math overloads use the same promotion as the comparison: int or long.
         boolean usesLong = TypeUtil.isTypeEqualTo(leftType, long.class) || TypeUtil.isTypeEqualTo(rightType, long.class);
-        boolean needsCast = TypeUtil.isTypeEqualTo(returnType, byte.class, short.class, char.class)
-            || (usesLong && TypeUtil.isTypeEqualTo(returnType, int.class));
-        String cast = needsCast ? "(" + returnType.getSimpleName() + ") " : "";
+        String cast = getMaxMinCast(returnType, usesLong);
         String method = thenSelectsLeft == lessThan ? "min" : "max";
         reportMaxMin(ctIf, "return %sMath.%s(%s, %s);".formatted(cast, method, left, right));
     }
@@ -232,9 +239,12 @@ public class MathReimplementation extends IntegratedCheck {
         }
 
         if (!(thenBlock.getFirst() instanceof CtAssignment<?, ?> thenAssignment)
+            || thenAssignment instanceof CtOperatorAssignment<?, ?>
             || !(thenAssignment.getAssigned() instanceof CtVariableWrite<?> ctVariableWrite)
             || !(ctIf.getCondition() instanceof CtBinaryOperator<Boolean> ctBinaryOperator)
-            || (!maxOperators.contains(ctBinaryOperator.getKind()) && !minOperators.contains(ctBinaryOperator.getKind()))) {
+            || (!maxOperators.contains(ctBinaryOperator.getKind()) && !minOperators.contains(ctBinaryOperator.getKind()))
+            || !ExpressionUtil.isSideEffectFree(ctBinaryOperator.getLeftHandOperand())
+            || !ExpressionUtil.isSideEffectFree(ctBinaryOperator.getRightHandOperand())) {
             return;
         }
 
@@ -251,6 +261,7 @@ public class MathReimplementation extends IntegratedCheck {
             List<CtStatement> elseBlock = StatementUtil.getEffectiveStatements(ctIf.getElseStatement());
             if (elseBlock.size() != 1
                 || !(elseBlock.get(0) instanceof CtAssignment<?,?> elseAssignment)
+                || elseAssignment instanceof CtOperatorAssignment<?, ?>
                 || !(elseAssignment.getAssigned() instanceof CtVariableAccess<?> elseAccess)
                 // ensure that the else block assigns to the same variable
                 || !elseAccess.getVariable().equals(assignedVariable)) {
@@ -290,9 +301,11 @@ public class MathReimplementation extends IntegratedCheck {
         //     v = expr;
         // }
 
+        // the assigned value fits into the variable, so the operands cannot be long for an int variable
+        String cast = getMaxMinCast(assignedVariable.getType(), false);
         String method = maxOperators.contains(condition.getKind()) ? "max" : "min";
-        reportMaxMin(ctIf, "%s = Math.%s(%s, %s)".formatted(
-            ctVariableWrite, method, elseValue, condition.getRightHandOperand()
+        reportMaxMin(ctIf, "%s = %sMath.%s(%s, %s)".formatted(
+            ctVariableWrite, cast, method, elseValue, condition.getRightHandOperand()
         ));
     }
 

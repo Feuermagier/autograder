@@ -227,6 +227,9 @@ class TestEvaluator {
             " (Integer) (int) c              | Character c  | (Integer) (int) c     ",
             // one can not cast char -> Integer
             " (Integer) (int) (Character) c  | char c       | (Integer) (int) c     ",
+            // the cast to int is not redundant, because it cuts off the fraction of the double
+            " (float) (int) value            | double value | (float) (int) value    ",
+            " (short) (int) value            | long value   | (short) value         ",
         }
     )
     void testRemoveRedundantCasts(String expression, String arguments, String expected) {

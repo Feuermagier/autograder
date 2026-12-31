@@ -238,6 +238,213 @@ class TestSequentialAddAll extends AbstractCheckTest {
         assertEqualsReimplementation(problems.next(), "GodCard", List.of("GodCard.APOLLO", "GodCard.ARTEMIS", "GodCard.ATHENA", "GodCard.ATLAS", "GodCard.DEMETER", "GodCard.HERMES", "GodCard.HERMES"), "availableCards");
         problems.assertExhausted();
     }
+
+    @Test
+    void testListAddOwnStaticCall() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    private static int counter = 0;
+
+                    private static int nextId() {
+                        return counter++;
+                    }
+
+                    public void foo(List<Integer> list) {
+                        list.add(nextId());
+                        list.add(nextId());
+                        list.add(nextId());
+                        list.add(nextId());
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddMathCall() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<Integer> list) {
+                        list.add(Math.abs(1));
+                        list.add(Math.abs(2));
+                        list.add(Math.max(1, 2));
+                        list.add(Math.min(1, 2));
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEquals(ProblemType.SEQUENTIAL_ADD_ALL, problems.next().getProblemType());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddNegativeLiterals() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<Integer> list) {
+                        list.add(-1);
+                        list.add(-2);
+                        list.add(-3);
+                        list.add(-4);
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEquals(ProblemType.SEQUENTIAL_ADD_ALL, problems.next().getProblemType());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddPrimitiveIntLiterals() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<Integer> list) {
+                        list.add(1);
+                        list.add(2);
+                        list.add(4);
+                        list.add(8);
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "Integer", List.of("1", "2", "4", "8"), "list");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddNullLiteral() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<String> list) {
+                        list.add("a");
+                        list.add("b");
+                        list.add(null);
+                        list.add("d");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddOtherCollectionStartsNewSequence() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<String> first, List<String> second) {
+                        first.add("x");
+                        second.add("a");
+                        second.add("b");
+                        second.add("c");
+                        second.add("d");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "String", List.of("\"a\"", "\"b\"", "\"c\"", "\"d\""), "second");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddSameFieldNameOtherObject() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.ArrayList;
+                import java.util.List;
+
+                public class Test {
+                    static class Box {
+                        List<String> items = new ArrayList<>();
+                    }
+
+                    public void foo(Box first, Box second) {
+                        first.items.add("a");
+                        second.items.add("b");
+                        second.items.add("c");
+                        second.items.add("d");
+                        second.items.add("e");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "String", List.of("\"b\"", "\"c\"", "\"d\"", "\"e\""), "second.items");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddMixedTypes() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<Object> list) {
+                        list.add(1);
+                        list.add("a");
+                        list.add(2.5);
+                        list.add('c');
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "Object", List.of("1", "\"a\"", "2.5", "'c'"), "list");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddMixedTypesRawList() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    @SuppressWarnings("rawtypes")
+                    public void foo(List list) {
+                        list.add(1);
+                        list.add("a");
+                        list.add(2.5);
+                        list.add('c');
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
 }
-
-

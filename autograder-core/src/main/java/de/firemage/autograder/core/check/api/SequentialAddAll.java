@@ -22,7 +22,7 @@ import spoon.reflect.declaration.CtEnumValue;
 import spoon.reflect.declaration.CtType;
 import spoon.reflect.reference.CtExecutableReference;
 import spoon.reflect.reference.CtTypeParameterReference;
-import spoon.reflect.reference.CtVariableReference;
+import spoon.reflect.reference.CtTypeReference;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -39,7 +39,7 @@ public class SequentialAddAll extends IntegratedCheck {
     private static final int MIN_ADD_ALL_SIZE = 4;
 
     private record AddInvocation(
-        CtVariableReference<?> collection,
+        CtExpression<?> collection,
         CtExecutableReference<?> executableReference,
         CtExpression<?> value
     ) {
@@ -53,7 +53,7 @@ public class SequentialAddAll extends IntegratedCheck {
             }
 
             CtExecutableReference<?> executableReference = ctInvocation.getExecutable();
-            CtVariableReference<?> collection = ctVariableAccess.getVariable();
+            CtExpression<?> collection = ctInvocation.getTarget();
             if (!MethodUtil.isSignatureEqualTo(
                 executableReference,
                 boolean.class,
@@ -66,7 +66,7 @@ public class SequentialAddAll extends IntegratedCheck {
         }
     }
 
-    private void reportProblem(CtVariableReference<?> ctVariable, List<? extends CtExpression<?>> values) {
+    private void reportProblem(CtExpression<?> ctVariable, List<? extends CtExpression<?>> values) {
         // check if the given values are enum values and find the enum they belong to
         Collection<CtEnumValue<?>> fieldReads = new ArrayList<>();
         CtEnum<?> ctEnum = null;
@@ -96,7 +96,7 @@ public class SequentialAddAll extends IntegratedCheck {
                     "common-reimplementation",
                     Map.of(
                         "suggestion", "%s.addAll(Arrays.asList(%s.values()))".formatted(
-                            ctVariable.getSimpleName(),
+                            ctVariable,
                             ctEnum.getSimpleName()
                         )
                     )
@@ -132,9 +132,25 @@ public class SequentialAddAll extends IntegratedCheck {
         // Therefore, we only suggest to use `addAll` if the values can be refactored into a constant.
 
         for (CtExpression<?> value: values) {
-            if (!ExpressionUtil.isConstantExpressionOr(value, e -> false)) {
+            // List.of throws a NullPointerException for null
+            if (ExpressionUtil.isNullLiteral(value) || !ExpressionUtil.isConstantExpressionOr(value, e -> false)) {
                 return;
             }
+        }
+
+        // values of different types only fit into the element type of the collection
+        List<? extends CtTypeReference<?>> valueTypes = values.stream()
+            .map(value -> ExpressionUtil.getExpressionType(value).box())
+            .distinct()
+            .toList();
+        CtTypeReference<?> suggestedType = valueTypes.getFirst();
+        if (valueTypes.size() > 1) {
+            List<CtTypeReference<?>> elementTypes = ExpressionUtil.getExpressionType(ctVariable).getActualTypeArguments();
+            // a raw collection has no element type
+            if (elementTypes.isEmpty()) {
+                return;
+            }
+            suggestedType = elementTypes.getFirst();
         }
 
         addLocalProblem(
@@ -143,11 +159,11 @@ public class SequentialAddAll extends IntegratedCheck {
                 "common-reimplementation",
                 Map.of(
                     "suggestion", "private static final List<%s> SOME_GOOD_NAME = List.of(%s); /* ... */ %s.addAll(SOME_GOOD_NAME)".formatted(
-                        ExpressionUtil.getExpressionType(values.getFirst()),
+                        suggestedType,
                         values.stream()
                             .map(CtElement::toString)
                             .collect(Collectors.joining(", ")),
-                        ctVariable.getSimpleName()
+                        ctVariable
                     )
                 )
             ),
@@ -164,7 +180,7 @@ public class SequentialAddAll extends IntegratedCheck {
                     return;
                 }
 
-                CtVariableReference<?> collection = null;
+                CtExpression<?> collection = null;
                 List<CtExpression<?>> addedValues = new ArrayList<>();
 
                 // We want to find a sequence of add invocations in the block like this:
@@ -199,22 +215,21 @@ public class SequentialAddAll extends IntegratedCheck {
                         continue;
                     }
 
-                    // if the collection is not yet known, we have found the first add invocation
-                    if (collection == null) {
-                        collection = addInvocation.collection();
-                        addedValues.clear();
-                    }
-
                     // we might encounter an add invocation for a different collection
-                    if (!collection.equals(addInvocation.collection())) {
+                    if (collection != null && !collection.equals(addInvocation.collection())) {
                         // if we have enough values, report the problem
                         if (addedValues.size() > 1) {
                             reportProblem(collection, addedValues);
                         }
 
-                        // if there are multiple collections, just invalidate the state
+                        // the current add invocation is the first one of the new collection
                         collection = null;
-                        continue;
+                    }
+
+                    // if the collection is not yet known, we have found the first add invocation
+                    if (collection == null) {
+                        collection = addInvocation.collection();
+                        addedValues.clear();
                     }
 
                     addedValues.add(addInvocation.value());

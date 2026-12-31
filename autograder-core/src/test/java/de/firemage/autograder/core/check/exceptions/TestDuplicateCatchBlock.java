@@ -307,6 +307,146 @@ class TestDuplicateCatchBlock extends AbstractCheckTest {
     }
 
     @Test
+    void testSecondDifferenceAfterVariableName() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+            public class Main {
+                private static void foo(int count) {
+                    System.out.println("Success" + count);
+                }
+
+                public static void main(String[] args) {
+                    try {
+                        foo(1);
+                    } catch (IllegalArgumentException e) {
+                        System.out.println(e.getMessage());
+                        System.out.println("a");
+                    } catch (IllegalStateException other) {
+                        System.out.println(other.getMessage());
+                        System.out.println("b");
+                    }
+                }
+            }
+            """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testDifferingCommentsAndVariableNames() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+            public class Main {
+                private static void foo(int count) {
+                    System.out.println("Success" + count);
+                }
+
+                public static void main(String[] args) {
+                    try {
+                        foo(1);
+                    } catch (IllegalArgumentException e) {
+                        System.out.println(e.getMessage()); // first
+                    } catch (IllegalStateException other) {
+                        System.out.println(other.getMessage());
+                    }
+                }
+            }
+            """
+        ), PROBLEM_TYPES);
+
+        assertDuplicateCatch(
+            problems.next(),
+            List.of("IllegalArgumentException", "IllegalStateException"),
+            "e"
+        );
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testExceptionsFromDifferentPackages() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                Map.entry(
+                    "exceptions.StorageException",
+                    """
+                    package exceptions;
+
+                    public class StorageException extends RuntimeException {}
+                    """
+                ),
+                Map.entry(
+                    "Main",
+                    """
+                    import exceptions.StorageException;
+
+                    public class Main {
+                        private static void foo(int count) {
+                            System.out.println("Success" + count);
+                        }
+
+                        public static void main(String[] args) {
+                            try {
+                                foo(1);
+                            } catch (StorageException e) {
+                                System.out.println(e.getMessage());
+                            } catch (IllegalStateException e) {
+                                System.out.println(e.getMessage());
+                            }
+                        }
+                    }
+                    """
+                )
+            )
+        ), PROBLEM_TYPES);
+
+        assertDuplicateCatch(
+            problems.next(),
+            List.of("StorageException", "IllegalStateException"),
+            "e"
+        );
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testNestedExceptionClass() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+            public class Main {
+                private static class StorageException extends RuntimeException {}
+
+                private static void foo(int count) {
+                    System.out.println("Success" + count);
+                }
+
+                public static void main(String[] args) {
+                    try {
+                        foo(1);
+                    } catch (StorageException e) {
+                        System.out.println(e.getMessage());
+                    } catch (IllegalStateException e) {
+                        System.out.println(e.getMessage());
+                    }
+                }
+            }
+            """
+        ), PROBLEM_TYPES);
+
+        assertDuplicateCatch(
+            problems.next(),
+            List.of("StorageException", "IllegalStateException"),
+            "e"
+        );
+
+        problems.assertExhausted();
+    }
+
+    @Test
     void testCodeDuplicate() throws IOException, LinterException {
         // this tests that the DuplicateCatchBlock check does not report the same problems that DuplicateCode reports
 

@@ -163,6 +163,116 @@ class TestStringRepeat extends AbstractCheckTest {
         assertReimplementation(problems.next(), "result += s.repeat(n + 1 - start)");
         problems.assertExhausted();
     }
+
+    @Test
+    void testRepeatedValueWithSideEffects() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Scanner;
+
+                public class Test {
+                    private String separator;
+
+                    String foo(Scanner scanner, String[] values) {
+                        String result = "";
+                        for (int i = 0; i < 5; i++) {
+                            result += scanner.nextLine();
+                        }
+                        for (int i = 0; i < 5; i++) {
+                            result += this.separator + values[0];
+                        }
+                        return result;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "result += (this.separator + values[0]).repeat(5)");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testRepeatedValueWhichIsNoString() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    String foo(char c, int number, char first, char second, int n) {
+                        String result = "";
+                        for (int i = 0; i < n; i++) {
+                            result += c;
+                        }
+                        for (int i = 0; i < n; i++) {
+                            result += number;
+                        }
+                        for (int i = 0; i < n; i++) {
+                            result += first + second;
+                        }
+                        for (int i = 0; i < n; i++) {
+                            result += ' ';
+                        }
+                        return result;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "result += String.valueOf(c).repeat(n)");
+        assertReimplementation(problems.next(), "result += String.valueOf(number).repeat(n)");
+        assertReimplementation(problems.next(), "result += String.valueOf(first + second).repeat(n)");
+        assertReimplementation(problems.next(), "result += \" \".repeat(n)");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testBoundUsesResult() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    String foo(String text, int width) {
+                        for (int i = 0; i < width - text.length(); i++) {
+                            text += " ";
+                        }
+                        // the start is only evaluated once
+                        for (int i = text.length(); i < width; i++) {
+                            text += " ";
+                        }
+                        return text;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "text += \" \".repeat(width - text.length())");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testInclusiveBoundUsesResult() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    String foo(String text, int width, int n) {
+                        for (int i = 0; i <= width - text.length(); i++) {
+                            text += " ";
+                        }
+                        for (int i = 0; i < 3; i++) {
+                            text += text;
+                        }
+                        for (int i = 0; i <= n; i++) {
+                            text += " ";
+                        }
+                        return text;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "text += \" \".repeat(n + 1)");
+        problems.assertExhausted();
+    }
 }
-
-

@@ -27,12 +27,6 @@ import java.util.stream.Collectors;
 public class PackageNamingConvention extends IntegratedCheck {
     private static final Pattern PACKAGE_NAME_PATTERN = Pattern.compile("[a-z][a-z0-9_]*");
 
-    private static <T> Set<T> intersection(Set<? extends T> left, Collection<T> right) {
-        Set<T> result = new HashSet<>(left);
-        result.retainAll(right);
-        return result;
-    }
-
     private void visitCtPackageDeclaration(StaticAnalysis staticAnalysis, Consumer<? super CtPackageDeclaration> lambda) {
         // it is not possible to visit CtPackageDeclaration through the processor API.
         //
@@ -67,7 +61,7 @@ public class PackageNamingConvention extends IntegratedCheck {
                 .collect(Collectors.toSet());
 
             // check if some parts have already been marked as invalid
-            if (invalidParts.isEmpty() || !intersection(invalidParts, markedPackages).isEmpty()) {
+            if (invalidParts.isEmpty() || !CoreUtil.intersection(invalidParts, markedPackages).isEmpty()) {
                 // if so, the problem has already been reported somewhere
                 // this is mainly intended to reduce the amount of bloat (keep the annotations to a minimum)
                 return;

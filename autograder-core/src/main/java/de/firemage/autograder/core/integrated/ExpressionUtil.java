@@ -7,19 +7,26 @@ import de.firemage.autograder.core.integrated.evaluator.fold.InlineVariableRead;
 import de.firemage.autograder.core.integrated.evaluator.fold.RemoveRedundantCasts;
 import spoon.reflect.CtModel;
 import spoon.reflect.code.BinaryOperatorKind;
+import spoon.reflect.code.CtAbstractInvocation;
+import spoon.reflect.code.CtArrayRead;
 import spoon.reflect.code.CtBinaryOperator;
 import spoon.reflect.code.CtConditional;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLiteral;
+import spoon.reflect.code.CtReturn;
+import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtTextBlock;
+import spoon.reflect.code.CtThisAccess;
 import spoon.reflect.code.CtTypeAccess;
 import spoon.reflect.code.CtUnaryOperator;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.code.LiteralBase;
 import spoon.reflect.code.UnaryOperatorKind;
 import spoon.reflect.declaration.CtElement;
+import spoon.reflect.declaration.CtMethod;
+import spoon.reflect.declaration.CtRecord;
 import spoon.reflect.declaration.CtTypedElement;
 import spoon.reflect.declaration.CtVariable;
 import spoon.reflect.eval.PartialEvaluator;
@@ -32,13 +39,50 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
-import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 public final class ExpressionUtil {
+    // Types whose static methods have no side effect and return an equal value that can not be modified for the
+    // same arguments. The value of each type lists its methods which do not.
+    // A test ensures that no type of java.lang, java.util and the sub packages function, regex and stream is forgotten.
+    static final Map<Class<?>, Set<String>> TYPES_WITH_CONSTANT_STATIC_METHODS = Map.ofEntries(
+        Map.entry(String.class, Set.of()),
+        Map.entry(Character.class, Set.of("toChars")),
+        Map.entry(Boolean.class, Set.of("getBoolean")),
+        Map.entry(Byte.class, Set.of()),
+        Map.entry(Short.class, Set.of()),
+        Map.entry(Integer.class, Set.of("getInteger")),
+        Map.entry(Long.class, Set.of("getLong")),
+        Map.entry(Float.class, Set.of()),
+        Map.entry(Double.class, Set.of()),
+        Map.entry(Math.class, Set.of("random")),
+        Map.entry(List.class, Set.of()),
+        Map.entry(Set.class, Set.of()),
+        Map.entry(Map.class, Set.of()),
+        Map.entry(Map.Entry.class, Set.of()),
+        Map.entry(Optional.class, Set.of()),
+        Map.entry(OptionalInt.class, Set.of()),
+        Map.entry(OptionalLong.class, Set.of()),
+        Map.entry(OptionalDouble.class, Set.of())
+    );
+
+    // Instance methods which only read their object. A test ensures that they exist.
+    static final Map<Class<?>, Set<String>> READ_ONLY_METHODS = Map.of(
+        String.class, Set.of("charAt", "length"),
+        List.class, Set.of("get", "size"),
+        Map.class, Set.of("get"),
+        Map.Entry.class, Set.of("getKey", "getValue")
+    );
+
+    // How many own methods are followed into each other, which prevents endless recursion
+    private static final int MAX_FOLLOWED_METHODS = 5;
+
     private ExpressionUtil() {
     }
 
@@ -49,7 +93,7 @@ public final class ExpressionUtil {
 
         if (expression instanceof CtInvocation<?> invocation &&
             MethodUtil.isSignatureEqualTo(invocation.getExecutable(), String.class, "toString")) {
-            return Optional.of(invocation.getTarget().getType());
+            return Optional.of(ExpressionUtil.getExpressionType(invocation.getTarget()));
         } else {
             return Optional.empty();
         }
@@ -375,7 +419,7 @@ public final class ExpressionUtil {
         // - char
 
         if (!Set.of(BinaryOperatorKind.LT, BinaryOperatorKind.GT).contains(ctBinaryOperator.getKind())
-            || !ctBinaryOperator.getRightHandOperand().getType().isPrimitive()) {
+            || !ExpressionUtil.getExpressionType(ctBinaryOperator.getRightHandOperand()).isPrimitive()) {
             return ctBinaryOperator;
         }
 
@@ -384,14 +428,14 @@ public final class ExpressionUtil {
         CtLiteral step = ctBinaryOperator.getFactory().Core().createLiteral();
 
         Predicate<CtTypeReference<?>> isCharacter = ty -> TypeUtil.isTypeEqualTo(ty, char.class, java.lang.Character.class);
-        if (isCharacter.test(ctBinaryOperator.getRightHandOperand().getType())) {
+        if (isCharacter.test(ExpressionUtil.getExpressionType(ctBinaryOperator.getRightHandOperand()))) {
             // for character use an integer literal
             step.setValue((char) 1);
             step.setType(ctBinaryOperator.getFactory().Type().characterPrimitiveType());
         } else {
             // this assumes that < and > are only used with numbers
-            step.setValue(FoldUtils.convert(ctBinaryOperator.getRightHandOperand().getType(), ((Number) 1).doubleValue()));
-            step.setType(ctBinaryOperator.getRightHandOperand().getType());
+            step.setValue(FoldUtils.convert(ExpressionUtil.getExpressionType(ctBinaryOperator.getRightHandOperand()), ((Number) 1).doubleValue()));
+            step.setType(ExpressionUtil.getExpressionType(ctBinaryOperator.getRightHandOperand()));
         }
 
         CtBinaryOperator<T> result = ctBinaryOperator.clone();
@@ -571,6 +615,15 @@ public final class ExpressionUtil {
         return result;
     }
 
+    // a cast needs parentheses to be the receiver of a call: ((List<String>) names).contains(value)
+    public static String toReceiverString(CtExpression<?> ctExpression) {
+        if (ctExpression.getTypeCasts().isEmpty()) {
+            return ctExpression.toString();
+        }
+
+        return "(%s)".formatted(ctExpression);
+    }
+
     @SuppressWarnings("unchecked")
     public static <T, E extends CtExpression<T>> E castExpression(CtTypeReference<T> type, CtExpression<?> ctExpression) {
         // no need to cast if the type is the same
@@ -648,18 +701,18 @@ public final class ExpressionUtil {
                 //
                 // and these are the relevant ones:
                 // - CtLiteral
-                // - CtUnaryOperator
+                // - CtUnaryOperator (increment and decrement are not constant, because their operand is a write)
                 // - CtBinaryOperator
                 // - CtFieldRead (if the field itself is static and final)
-                // - CtInvocation (if the method is static and all arguments are constant expressions)
+                // - CtInvocation (if the method is static, known to be constant and all arguments are constant expressions)
                 // - CtTextBlock
                 // - CtConditional (ternary operator)
                 // - CtTypeAccess
 
                 if (CoreUtil.isInstanceOfAny(
                     expression,
+                    CtUnaryOperator.class,
                     CtBinaryOperator.class,
-                    UnaryOperator.class,
                     CtTextBlock.class,
                     CtConditional.class,
                     CtTypeAccess.class,
@@ -669,7 +722,7 @@ public final class ExpressionUtil {
                     return;
                 }
 
-                if (expression instanceof CtInvocation<?> ctInvocation && ctInvocation.getExecutable().isStatic()) {
+                if (expression instanceof CtInvocation<?> ctInvocation && ExpressionUtil.isConstantStaticCall(ctInvocation)) {
                     // the arguments and target of the invocation have already been visited and all of them work in a constant context
                     // -> the invocation would work in a constant context as well
                     this.isConstant = true;
@@ -693,6 +746,62 @@ public final class ExpressionUtil {
         expr.accept(visitor);
 
         return visitor.isConstant;
+    }
+
+    /**
+     * Checks if evaluating the expression has no side effects. Its value can still change between two evaluations.
+     *
+     * @param expression the expression to check
+     * @return true if the expression is known to have no side effects, false otherwise
+     */
+    public static boolean isSideEffectFree(CtExpression<?> expression) {
+        return isSideEffectFree(expression, MAX_FOLLOWED_METHODS);
+    }
+
+    private static boolean isSideEffectFree(CtExpression<?> expression, int followableMethods) {
+        return isConstantExpressionOr(expression, part -> switch (part) {
+            case CtVariableRead<?> _, CtArrayRead<?> _, CtThisAccess<?> _ -> true;
+            case CtInvocation<?> invocation ->
+                isReadOnlyJdkCall(invocation) || isReadOnlyMethodCall(invocation, followableMethods);
+            default -> false;
+        });
+    }
+
+    private static boolean isReadOnlyJdkCall(CtInvocation<?> invocation) {
+        CtExecutableReference<?> executable = invocation.getExecutable();
+
+        return READ_ONLY_METHODS.entrySet()
+            .stream()
+            .anyMatch(entry -> TypeUtil.isTypeEqualTo(executable.getDeclaringType(), entry.getKey())
+                && entry.getValue().contains(executable.getSimpleName()));
+    }
+
+    private static boolean isReadOnlyMethodCall(CtInvocation<?> invocation, int followableMethods) {
+        if (!(invocation.getExecutable().getExecutableDeclaration() instanceof CtMethod<?> method)) {
+            return false;
+        }
+        // accessors generated for records have no source code to look at
+        if (method.isImplicit()) {
+            return method.getDeclaringType() instanceof CtRecord;
+        }
+        if (followableMethods == 0) {
+            return false;
+        }
+
+        List<CtStatement> statements = StatementUtil.getEffectiveStatements(method.getBody());
+        return statements.size() == 1
+            && statements.getFirst() instanceof CtReturn<?> ctReturn
+            && !MethodUtil.isOverriddenMethod(method)
+            && isSideEffectFree(ctReturn.getReturnedExpression(), followableMethods - 1);
+    }
+
+    private static boolean isConstantStaticCall(CtAbstractInvocation<?> ctInvocation) {
+        CtExecutableReference<?> executable = ctInvocation.getExecutable();
+
+        return executable.isStatic() && TYPES_WITH_CONSTANT_STATIC_METHODS.entrySet()
+            .stream()
+            .anyMatch(entry -> TypeUtil.isTypeEqualTo(executable.getDeclaringType(), entry.getKey())
+                && !entry.getValue().contains(executable.getSimpleName()));
     }
 
     private static boolean isEnumValue(CtExpression<?> ctExpression) {

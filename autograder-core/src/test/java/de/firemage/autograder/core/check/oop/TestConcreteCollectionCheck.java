@@ -358,6 +358,27 @@ class TestConcreteCollectionCheck extends AbstractCheckTest {
         problems.assertExhausted();
     }
 
+    @Test
+    void testMessageNamesMap() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.HashMap;
+
+                public class Test {
+                    private HashMap<String, String> map; /*# not ok #*/
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEquals(
+            "The type 'HashMap<String, String>' should be replaced by an interface like 'List', 'Set' or 'Map'.",
+            this.linter.translateMessage(problems.next().getExplanation())
+        );
+
+        problems.assertExhausted();
+    }
+
     @ParameterizedTest
     @CsvSource(
         delimiter = '|',
@@ -380,6 +401,24 @@ class TestConcreteCollectionCheck extends AbstractCheckTest {
                     private %s collection;
                 }
                 """.formatted(type)
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testAllowedTypesWithTypeArguments() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.EnumSet;
+                import java.util.LinkedHashMap;
+
+                public class Test {
+                    private LinkedHashMap<String, String> map; /*# ok #*/
+                    private EnumSet<Thread.State> states; /*# ok #*/
+                }
+                """
         ), PROBLEM_TYPES);
 
         problems.assertExhausted();

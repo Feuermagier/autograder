@@ -5,7 +5,6 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.check.structure.DuplicateIfBlock;
 import de.firemage.autograder.core.integrated.ExpressionUtil;
-import de.firemage.autograder.core.integrated.FactoryUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
@@ -17,12 +16,12 @@ import de.firemage.autograder.core.integrated.evaluator.algebra.ApplyShortCircui
 import de.firemage.autograder.core.integrated.evaluator.fold.EvaluateLiteralOperations;
 import de.firemage.autograder.core.integrated.evaluator.fold.EvaluatePartialLiteralOperations;
 import spoon.processing.AbstractProcessor;
-import spoon.reflect.code.BinaryOperatorKind;
 import spoon.reflect.code.CtAssignment;
 import spoon.reflect.code.CtBlock;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtIf;
 import spoon.reflect.code.CtLiteral;
+import spoon.reflect.code.CtOperatorAssignment;
 import spoon.reflect.code.CtReturn;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.declaration.CtMethod;
@@ -55,6 +54,9 @@ public class RedundantIfForBooleanCheck extends IntegratedCheck {
         if (thenEffect == null
             || elseEffect == null
             || !thenEffect.isSameEffect(elseEffect)
+            // a &= b depends on the old value, so it is not a plain assignment
+            || thenStmt instanceof CtOperatorAssignment<?, ?>
+            || elseStmt instanceof CtOperatorAssignment<?, ?>
             || !(thenStmt instanceof CtReturn<?>) && !(thenStmt instanceof CtAssignment<?, ?>)
             || thenEffect.value().isEmpty()
             || elseEffect.value().isEmpty()) {
@@ -74,23 +76,12 @@ public class RedundantIfForBooleanCheck extends IntegratedCheck {
             return;
         }
 
-        // skip if neither of the values is a literal
-        if (!(thenValue instanceof CtLiteral<?>) && !(elseValue instanceof CtLiteral<?>)) {
+        // skip if one of the values is not a literal, a guard clause is easier to read than a combined condition
+        if (!(thenValue instanceof CtLiteral<?> thenLiteral) || !(elseValue instanceof CtLiteral<?>)) {
             return;
         }
 
-        // Keep the guard separate when the following return already combines multiple conditions.
-        if (ifStatement.getElseStatement() == null && elseStmt instanceof CtReturn<?>
-            && ExpressionUtil.countBooleanOperators(elseValue) > 0) {
-            return;
-        }
-
-        // The code if (condition) { return thenValue; } else { return elseValue; } is equivalent to
-        // return condition && thenValue || !condition && elseValue;
-        //
-        // Depending on the code, the suggestion can be simplified, for example a && true is equivalent to a.
-        // The following code will apply these simplifications to the suggestion.
-
+        // the two values are different literals, so the suggestion is the condition or its negation
         Evaluator evaluator = new Evaluator(
             ApplyShortCircuit.create(),
             EvaluateLiteralOperations.create(),
@@ -98,13 +89,11 @@ public class RedundantIfForBooleanCheck extends IntegratedCheck {
             ApplyAbsorptionLaw.create()
         );
         CtExpression<Boolean> condition = ifStatement.getCondition();
-        CtExpression<?> combinedCondition = evaluator.evaluate(FactoryUtil.createBinaryOperator(
-            FactoryUtil.createBinaryOperator(condition, thenValue, BinaryOperatorKind.AND),
-            FactoryUtil.createBinaryOperator(ExpressionUtil.negate(condition), elseValue, BinaryOperatorKind.AND),
-            BinaryOperatorKind.OR
-        ));
+        CtExpression<?> suggestion = evaluator.evaluate(Boolean.TRUE.equals(thenLiteral.getValue())
+            ? condition
+            : ExpressionUtil.negate(condition));
 
-        if (ExpressionUtil.countBooleanOperators(combinedCondition) > DuplicateIfBlock.MAX_BOOLEAN_OPERATORS) {
+        if (ExpressionUtil.countBooleanOperators(suggestion) > DuplicateIfBlock.MAX_BOOLEAN_OPERATORS) {
             return;
         }
 
@@ -113,7 +102,7 @@ public class RedundantIfForBooleanCheck extends IntegratedCheck {
             new LocalizedMessage(
                 "common-reimplementation",
                 Map.of(
-                    "suggestion", makeSuggestion(combinedCondition, thenEffect, elseEffect)
+                    "suggestion", makeSuggestion(suggestion, thenEffect, elseEffect)
                 )
             ),
             ProblemType.REDUNDANT_IF_FOR_BOOLEAN
@@ -143,7 +132,10 @@ public class RedundantIfForBooleanCheck extends IntegratedCheck {
                     CtStatement elseStatement = ifStmt.getElseStatement();
 
                     // if(...) { return true } return false
-                    if (elseStatement == null && i + 1 < statements.size()) {
+                    // only a return can replace the else, because a following assignment would also run after the then branch
+                    if (elseStatement == null
+                        && i + 1 < statements.size()
+                        && statements.get(i + 1) instanceof CtReturn<?>) {
                         elseStatement = statements.get(i + 1);
                     }
 

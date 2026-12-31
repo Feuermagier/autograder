@@ -5,11 +5,14 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.declaration.CtMethod;
 import spoon.reflect.declaration.CtTypedElement;
 import spoon.reflect.declaration.CtVariable;
 import spoon.reflect.reference.CtTypeReference;
+
+import java.util.Optional;
 
 @ExecutableCheck(reportedProblems = { ProblemType.OPTIONAL_TRI_STATE })
 public class OptionalBadPractices extends IntegratedCheck {
@@ -19,14 +22,14 @@ public class OptionalBadPractices extends IntegratedCheck {
             return;
         }
 
-        if (!ctTypeReference.getQualifiedName().equals("java.util.Optional")) {
+        if (!TypeUtil.isTypeEqualTo(ctTypeReference, Optional.class)) {
             return;
         }
 
         // Check if the Optional is used as a tri-state:
         boolean isTriState =
             ctTypeReference.getActualTypeArguments().stream()
-                           .anyMatch(x -> x.equals(ctTypeReference.getFactory().Type().createReference(java.lang.Boolean.class)));
+                           .anyMatch(typeArgument -> TypeUtil.isTypeEqualTo(typeArgument, Boolean.class));
 
         if (isTriState) {
             this.addLocalProblem(

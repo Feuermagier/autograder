@@ -3,6 +3,8 @@ package de.firemage.autograder.core.check.exceptions;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ElementUtil;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
@@ -30,7 +32,7 @@ public class ExceptionControlFlowCheck extends IntegratedCheck {
             IndexOutOfBoundsException.class,
             NegativeArraySizeException.class,
             StringIndexOutOfBoundsException.class
-        ) || type.isSubtypeOf(type.getFactory().createCtTypeReference(Error.class));
+        ) || TypeUtil.isSubtypeOf(type, Error.class);
     }
 
     static CtElement catchLocation(CtCatch catchBlock, CtTypeReference<?> type) {
@@ -39,25 +41,32 @@ public class ExceptionControlFlowCheck extends IntegratedCheck {
             : catchBlock.getParameter();
     }
 
+    static boolean isThrownInTryBlock(CtTry ctTry, CtTypeReference<?> caughtException) {
+        Collection<CtTypeReference<?>> thrownExceptions = new ArrayList<>();
+        ctTry.getBody().accept(new CtScanner() {
+            @Override
+            public void visitCtThrow(CtThrow throwStatement) {
+                CtTypeReference<?> thrownType = ExpressionUtil.getExpressionType(throwStatement.getThrownExpression());
+                if (ElementUtil.escapes(throwStatement, ctTry)) {
+                    thrownExceptions.add(thrownType);
+                }
+                super.visitCtThrow(throwStatement);
+            }
+        });
+
+        return thrownExceptions.stream()
+            .anyMatch(thrownException -> thrownException.getQualifiedName().equals(caughtException.getQualifiedName())
+                || thrownException.isSubtypeOf(caughtException));
+    }
+
     @Override
     protected void check(StaticAnalysis staticAnalysis) {
         staticAnalysis.getModel().getRootPackage().accept(new CtScanner() {
             @Override
             public void visitCtTry(CtTry ctTry) {
-                Collection<CtTypeReference<?>> thrownExceptions = new ArrayList<>();
-                ctTry.getBody().accept(new CtScanner() {
-                    @Override
-                    public void visitCtThrow(CtThrow throwStatement) {
-                        thrownExceptions.add(throwStatement.getThrownExpression().getType());
-                        super.visitCtThrow(throwStatement);
-                    }
-                });
-
                 for (CtCatch catchBlock : ctTry.getCatchers()) {
                     var caughtException = catchBlock.getParameter().getType();
-                    if (thrownExceptions.stream()
-                        .anyMatch(e -> e.getQualifiedName().equals(caughtException.getQualifiedName()))
-                        || thrownExceptions.stream().anyMatch(e -> e.isSubtypeOf(caughtException))) {
+                    if (isThrownInTryBlock(ctTry, caughtException)) {
                         addLocalProblem(
                             catchBlock.getParameter(),
                             new LocalizedMessage(

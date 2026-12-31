@@ -227,6 +227,44 @@ class TestUseArrayCopy extends AbstractCheckTest {
         assertEqualsReimplementation(problems.next(), "System.arraycopy(matrix[i], 0, result[i], 0, m)");
         problems.assertExhausted();
     }
+
+    @Test
+    void testChangingTarget() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    private int[] data = new int[3];
+                    private int count;
+
+                    int[] next() {
+                        this.count++;
+                        return this.data;
+                    }
+
+                    void foo(int[] a, int[][] matrix) {
+                        for (int i = 0; i < 3; i++) {
+                            next()[i] = a[i];
+                        }
+                        for (int i = 0; i < 3; i++) {
+                            this.data[i] = next()[i];
+                        }
+                        for (int i = 0; i < 3; i++) {
+                            matrix[i][i] = a[i];
+                        }
+                        for (int i = 0; i < 3; i++) {
+                            a[i] = matrix[i][i];
+                        }
+                        for (int i = 0; i < 3; i++) {
+                            this.data[i] = matrix[0][i];
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "System.arraycopy(matrix[0], 0, this.data, 0, 3)");
+
+        problems.assertExhausted();
+    }
 }
-
-

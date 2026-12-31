@@ -1,4 +1,0 @@
-exceptions.RuntimeExceptionCatchCheck
-Runtime exception caught (except NumberFormatException)
-Test.java:7
-Test.java:13

@@ -5,6 +5,7 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtTypeAccess;
@@ -17,8 +18,7 @@ public class DoNotUseSystemExit extends IntegratedCheck {
         // The executable is exit(int) which has the simple name "exit"
         return ctInvocation.getTarget() instanceof CtTypeAccess<?> ctTypeAccess
                 // ensure the method is called on java.lang.System
-                && ctInvocation.getFactory().Type().createReference(java.lang.System.class)
-                               .equals(ctTypeAccess.getAccessedType())
+                && TypeUtil.isTypeEqualTo(ctTypeAccess.getAccessedType(), System.class)
                 && ctInvocation.getExecutable().getSimpleName().equals("exit");
     }
 

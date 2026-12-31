@@ -5,11 +5,15 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.declaration.CtElement;
 
+import java.util.Hashtable;
 import java.util.Map;
+import java.util.Stack;
+import java.util.Vector;
 
 @ExecutableCheck(reportedProblems = {ProblemType.DEPRECATED_COLLECTION_USED})
 public class OldCollectionCheck extends IntegratedCheck {
@@ -26,10 +30,12 @@ public class OldCollectionCheck extends IntegratedCheck {
         staticAnalysis.processWith(new AbstractProcessor<CtConstructorCall<?>>() {
             @Override
             public void process(CtConstructorCall ctConstructorCall) {
-                switch (ctConstructorCall.getType().getQualifiedName()) {
-                    case "java.util.Vector" -> reportProblem(ctConstructorCall, "Vector", "ArrayList");
-                    case "java.util.Hashtable" -> reportProblem(ctConstructorCall, "Hashtable", "HashMap");
-                    case "java.util.Stack" -> reportProblem(ctConstructorCall, "Stack", "Deque");
+                if (TypeUtil.isTypeEqualTo(ctConstructorCall.getType(), Vector.class)) {
+                    reportProblem(ctConstructorCall, "Vector", "ArrayList");
+                } else if (TypeUtil.isTypeEqualTo(ctConstructorCall.getType(), Hashtable.class)) {
+                    reportProblem(ctConstructorCall, "Hashtable", "HashMap");
+                } else if (TypeUtil.isTypeEqualTo(ctConstructorCall.getType(), Stack.class)) {
+                    reportProblem(ctConstructorCall, "Stack", "Deque");
                 }
             }
         });

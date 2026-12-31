@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.oop;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
@@ -23,7 +24,7 @@ public class ShouldBeEnumAttribute extends IntegratedCheck {
             @Override
             public void process(CtAbstractSwitch<?> ctSwitch) {
                 // skip switch statements that are not on an enum
-                if (!ctSwitch.getSelector().getType().isEnum()) {
+                if (!ExpressionUtil.getExpressionType(ctSwitch.getSelector()).isEnum()) {
                     return;
                 }
 

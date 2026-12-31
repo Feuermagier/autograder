@@ -42,7 +42,7 @@ public class UtilityClassCheck extends IntegratedCheck {
         if (ctClass.getConstructors().stream().allMatch(CtConstructor::isImplicit)) {
             addLocalProblem(
                     ctClass,
-                    new LocalizedMessage("utility-exp-constructor"),
+                    new LocalizedMessage("utility-constructor"),
                     problemType
             );
             return;
@@ -56,7 +56,7 @@ public class UtilityClassCheck extends IntegratedCheck {
             // if there is a non-private constructor, lint it:
             addLocalProblem(
                     ctConstructor,
-                    new LocalizedMessage("utility-exp-constructor"),
+                    new LocalizedMessage("utility-constructor"),
                     problemType
             );
         }
@@ -81,7 +81,7 @@ public class UtilityClassCheck extends IntegratedCheck {
 
                 // a utility class should be final
                 if (!ctClass.isFinal()) {
-                    addLocalProblem(ctClass, new LocalizedMessage("utility-exp-final"),
+                    addLocalProblem(ctClass, new LocalizedMessage("utility-final"),
                         ProblemType.UTILITY_CLASS_NOT_FINAL
                     );
                 }

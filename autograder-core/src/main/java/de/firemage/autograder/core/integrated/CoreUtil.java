@@ -11,8 +11,10 @@ import spoon.reflect.declaration.CtType;
 
 import java.io.File;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.StringJoiner;
@@ -76,6 +78,13 @@ public final class CoreUtil {
             // visit each compilation unit only once
             .distinct()
             .forEach(lambda);
+    }
+
+    // keeps the order of the first set
+    public static <T> Set<T> intersection(Set<? extends T> first, Collection<?> second) {
+        Set<T> shared = new LinkedHashSet<>(first);
+        shared.retainAll(second);
+        return shared;
     }
 
     public static <T> Collector<T, ?, Set<T>> toIdentitySet() {

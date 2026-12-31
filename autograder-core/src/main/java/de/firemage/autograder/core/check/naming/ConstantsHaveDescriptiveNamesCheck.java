@@ -216,7 +216,7 @@ public class ConstantsHaveDescriptiveNamesCheck extends IntegratedCheck {
                     addLocalProblem(
                         field,
                         new LocalizedMessage(
-                            "constants-name-exp",
+                            "constants-name",
                             Map.of(
                                 "name", field.getSimpleName(),
                                 "value", field.getDefaultExpression()
@@ -228,7 +228,7 @@ public class ConstantsHaveDescriptiveNamesCheck extends IntegratedCheck {
                     addLocalProblem(
                         field,
                         new LocalizedMessage(
-                            "constants-name-exp-value",
+                            "constants-name-value",
                             Map.of(
                                 "name", field.getSimpleName(),
                                 "value", field.getDefaultExpression()

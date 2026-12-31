@@ -5,9 +5,9 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.declaration.CtClass;
-import spoon.reflect.reference.CtTypeReference;
 
 import java.util.Map;
 
@@ -25,8 +25,7 @@ public class CustomExceptionInheritanceCheck extends IntegratedCheck {
                     return;
                 }
 
-                CtTypeReference<?> runtimeException = ctClass.getFactory().Type().createReference(RuntimeException.class);
-                if (ctClass.isSubtypeOf(runtimeException)) {
+                if (TypeUtil.isSubtypeOf(ctClass.getReference(), RuntimeException.class)) {
                     addLocalProblem(
                         ctClass,
                         new LocalizedMessage("custom-exception-inheritance-runtime", Map.of("name", ctClass.getSimpleName())),
@@ -34,8 +33,7 @@ public class CustomExceptionInheritanceCheck extends IntegratedCheck {
                     );
                 }
 
-                CtTypeReference<?> error = ctClass.getFactory().Type().createReference(Error.class);
-                if (ctClass.isSubtypeOf(error)) {
+                if (TypeUtil.isSubtypeOf(ctClass.getReference(), Error.class)) {
                     addLocalProblem(
                         ctClass,
                         new LocalizedMessage("custom-exception-inheritance-error", Map.of("name", ctClass.getSimpleName())),

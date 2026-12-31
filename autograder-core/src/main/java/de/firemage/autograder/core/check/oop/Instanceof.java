@@ -66,7 +66,7 @@ public class Instanceof extends IntegratedCheck {
                 }
 
                 for (CtCatch ctCatch : ctTry.getCatchers()) {
-                    if (ctCatch.getParameter().getType().equals(ctCatch.getFactory().Type().createReference(java.lang.ClassCastException.class))) {
+                    if (TypeUtil.isTypeEqualTo(ctCatch.getParameter().getType(), ClassCastException.class)) {
                         addLocalProblem(
                             ctCatch,
                             new LocalizedMessage("do-not-use-instanceof-emulation"),

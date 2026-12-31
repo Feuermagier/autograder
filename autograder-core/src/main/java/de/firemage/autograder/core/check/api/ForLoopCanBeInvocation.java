@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.api;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
@@ -23,7 +24,7 @@ import java.util.Map;
 public class ForLoopCanBeInvocation extends IntegratedCheck {
     static <T> boolean isCollectionAddInvocation(CtInvocation<T> ctInvocation) {
         return ctInvocation.getTarget() != null
-            && TypeUtil.isSubtypeOf(ctInvocation.getTarget().getType(), java.util.Collection.class)
+            && TypeUtil.isSubtypeOf(ExpressionUtil.getExpressionType(ctInvocation.getTarget()), java.util.Collection.class)
             && MethodUtil.isSignatureEqualTo(ctInvocation.getExecutable(), boolean.class, "add", Object.class)
             && ctInvocation.getExecutable().getParameters().size() == 1;
     }
@@ -59,7 +60,7 @@ public class ForLoopCanBeInvocation extends IntegratedCheck {
                 }
 
                 // handle edge case where the variable is implicitly cast in the invocation (Character in List, but char in iterable)
-                List<CtTypeReference<?>> actualTypeArguments = ctInvocation.getTarget().getType().getActualTypeArguments();
+                List<CtTypeReference<?>> actualTypeArguments = ExpressionUtil.getExpressionType(ctInvocation.getTarget()).getActualTypeArguments();
                 if (!actualTypeArguments.isEmpty() && !ctFor.getVariable().getType().equals(actualTypeArguments.get(0))) {
                     return;
                 }
@@ -73,10 +74,12 @@ public class ForLoopCanBeInvocation extends IntegratedCheck {
 
                     // special case for arrays
                     String addAllArg = ctFor.getExpression().toString();
-                    if (ctFor.getExpression().getType().isArray()) {
+                    if (ExpressionUtil.getExpressionType(ctFor.getExpression()).isArray()) {
                         addAllArg = "Arrays.asList(%s)".formatted(addAllArg);
                     }
 
+
+                    String collection = ExpressionUtil.toReceiverString(ctInvocation.getTarget());
 
                     addLocalProblem(
                         ctFor,
@@ -84,7 +87,7 @@ public class ForLoopCanBeInvocation extends IntegratedCheck {
                             "common-reimplementation",
                             Map.of(
                                 "suggestion", "%s.addAll(%s)".formatted(
-                                    ctInvocation.getTarget(),
+                                    collection,
                                     addAllArg
                                 )
                             )

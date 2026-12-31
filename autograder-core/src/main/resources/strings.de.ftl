@@ -1,13 +1,11 @@
 # Statuses
 status-compiling = Compiling
 status-spotbugs = Running SpotBugs
-status-pmd = Running PMD
 status-error-prone = Running error-prone
 status-model = Building the code model
 status-integrated = Running integrated analysis
 
 # Linters
-linter-pmd = PMD
 linter-integrated = Integrated Analysis
 linter-error-prone = error-prone
 
@@ -52,18 +50,18 @@ implement-comparable = Der Typ '{$name}' sollte 'Comparable<{$name}>' implementi
 # Comment
 commented-out-code = Dieser auskommentierte Code sollte entfernt werden
 
-comment-language-exp-invalid = Dieser Kommentar ist weder auf Deutsch noch auf Englisch, sondern scheint {$lang} zu sein
-comment-language-exp-english = Der Code enthält deutsche und englische Kommentare. Dieser Kommentar ist auf Englisch. Ein deutscher Kommentar befindet sich bei {$path}:{$line}
-comment-language-exp-german = Der Code enthält deutsche und englische Kommentare. Dieser Kommentar ist auf Deutsch. Ein englischer Kommentar befindet sich bei {$path}:{$line}
+comment-language-invalid = Dieser Kommentar ist weder auf Deutsch noch auf Englisch, sondern scheint {$lang} zu sein
+comment-language-english = Der Code enthält deutsche und englische Kommentare. Dieser Kommentar ist auf Englisch. Ein deutscher Kommentar befindet sich bei {$path}:{$line}
+comment-language-german = Der Code enthält deutsche und englische Kommentare. Dieser Kommentar ist auf Deutsch. Ein englischer Kommentar befindet sich bei {$path}:{$line}
 
 unnecessary-comment-empty = Dieser Kommentar ist leer und sollte daher entfernt werden
 
-javadoc-method-exp-param-missing = Der Parameter '{$param}' wird im JavaDoc nicht dokumentiert.
-javadoc-method-exp-param-unknown = Der JavaDoc dokumentiert den nicht existierenden Parameter '{$param}'.
+javadoc-method-param-missing = Der Parameter '{$param}' wird im JavaDoc nicht dokumentiert.
+javadoc-method-param-unknown = Der JavaDoc dokumentiert den nicht existierenden Parameter '{$param}'.
 
 javadoc-unexpected-tag = Der JavaDoc-Kommentar sollte keinen '@{$tag}'-Tag haben.
 
-javadoc-type-exp-invalid-author = Im @author-Tag sollte ein u-Kürzel stehen: {$authors}
+javadoc-type-invalid-author = Im @author-Tag sollte ein u-Kürzel stehen: {$authors}
 
 javadoc-stub-description = Die Beschreibung des JavaDoc-Kommentars ist leer
 javadoc-stub-tag = Nichtssagende Beschreibung für '{$tag}'
@@ -74,19 +72,19 @@ javadoc-documented-exception-not-thrown = Die Exception '{$exception}' ist im Ja
 todo-comment = TODOs sollten nicht in der finalen Abgabe vorhanden sein.
 
 # Complexity
-use-diamond-operator = Die Typen in '{$type}' können entfernt werden, schreibe stattdessen '<>'.
+use-diamond-operator = Die expliziten Typargumente '{$type}' können durch '<>' ersetzt werden.
 
 extends-object = Explizit von Object zu erben ist unnötig
 
 for-loop-var = for-Schleifen sollten genau eine lokal deklarierte Kontrollvariable haben
 
-implicit-constructor-exp = Unnötiger Standard-Konstruktor
+implicit-constructor = Unnötiger Standard-Konstruktor
 
 redundant-modifier = Die folgenden Modifier sind redundant und sollten deswegen entfernt werden: {$modifier}.
 
-redundant-return-exp = Unnötiges return
+redundant-return = Unnötiges return
 
-self-assignment-exp = Nutzlose Zuweisung von '{$rhs}' zu '{$lhs}'
+self-assignment = Nutzlose Zuweisung von '{$rhs}' zu '{$lhs}'
 
 too-many-exceptions = Das Projekt definiert {$count} Exceptions. Das sind zu viele.
 
@@ -128,6 +126,7 @@ exception-controlflow-caught = '{$exception}' wird geworfen und im umgebenden Bl
 exception-controlflow-should-not-be-caught = '{$exception}' sollte man niemals fangen
 
 runtime-exception-caught = RuntimeException '{$exception}' sollten nicht gefangen werden
+exception-supertype-caught = '{$exception}' sollte nicht gefangen werden, da so auch Programmierfehler verdeckt werden. Fange stattdessen die konkreten Exceptions.
 
 exception-message = Eine Exception sollte immer eine Nachricht dabei haben, die erklärt was der Fehler ist und im Idealfall wie es zu dem Fehler kam.
 
@@ -136,7 +135,7 @@ number-format-exception-ignored = 'NumberFormatException' sollte gefangen werden
 try-block-size = Keine der im catch-Block gefangenen Exceptions, wird in den Zeilen {$lines} geworfen. Diese Zeilen sollten vor oder nach dem try-catch-Block stehen.
 # General
 
-compare-objects-exp = Der Typ '{$type}' sollte 'equals' implementieren und nicht über 'toString' verglichen werden.
+compare-objects = Der Typ '{$type}' sollte 'equals' implementieren und nicht über 'toString' verglichen werden.
 
 variable-should-be = Die Variable '{$variable}' sollte '{$suggestion}' sein.
 
@@ -150,7 +149,7 @@ system-specific-linebreak = Systemabhängiger Zeilenumbruch (\n) benutzt. Besser
 
 field-should-be-final = Das Attribut '{$name}' sollte final sein.
 
-do-not-use-raw-types-exp = Generische Typen sollten immer mit Typparameter angegeben werden und nie als Raw Type.
+do-not-use-raw-types = Generische Typen sollten immer mit Typparameter angegeben werden und nie als Raw Type.
 
 avoid-labels = Labels sollten vermieden werden.
 
@@ -189,8 +188,8 @@ loop-should-be-while = Diese Schleife sollte eine while Schleife sein: {$suggest
 # Naming
 bool-getter-name = Für boolean getter bietet es sich an ein Verb als Präfix zu verwenden. Zum Beispiel '{$newName}' statt '{$oldName}'.
 
-constants-name-exp = Der Name '{$name}' ist nicht aussagekräftig gegeben dem Wert {$value}
-constants-name-exp-value = Der Wert {$value} der Konstante '{$name}' sollte nicht im Namen vorkommen
+constants-name = Der Name '{$name}' ist nicht aussagekräftig gegeben dem Wert {$value}
+constants-name-value = Der Wert {$value} der Konstante '{$name}' sollte nicht im Namen vorkommen
 
 linguistic-naming-boolean = Der Name von '{$name}' deutet an, dass es vom Typ boolean ist oder diesen zurückgibt, stattdessen ist der Typ '{$type}'.
 linguistic-naming-getter = Der Name von '{$name}' deutet an, dass es einen Wert zurückgibt, was aber nicht der Fall ist.
@@ -212,7 +211,7 @@ package-naming-convention = Der Name eines Pakets sollte am besten ein Wort sein
 variable-redundant-number-suffix = Der Bezeichner '{$name}' enthält eine unnötige Zahl am Ende.
 
 # OOP
-concrete-collection = Der Typ '{$type}' sollte durch eine Schnittstelle wie zum Beispiel 'List' oder 'Set' ersetzt werden.
+concrete-collection = Der Typ '{$type}' sollte durch eine Schnittstelle wie zum Beispiel 'List', 'Set' oder 'Map' ersetzt werden.
 
 leaked-collection-return = Die Methode '{$method}' gibt eine Referenz zu dem Feld '{$field}' zurück. Dadurch ist es möglich das Feld von außerhalb zu verändern. Gebe stattdessen eine Kopie zurück.
 leaked-collection-constructor = Der Konstruktor '{$signature}' weist dem Feld '{$field}' eine Referenz zu, dadurch ist es möglich das Feld von außerhalb zu verändern. Weise stattdessen eine Kopie dem Feld zu.
@@ -221,16 +220,19 @@ leaked-collection-assign = Die Methode '{$method}' weist dem Feld '{$field}' ein
 method-should-be-abstract = '{$type}::{$method}' sollte abstrakt sein, anstatt eine Platzhalter-Implementierung anzugeben.
 
 method-should-be-static = Die Methode '{$name}' sollte statisch sein, da sie auf keine Instanzattribute oder Methoden zugreift.
+parameter-should-be-attribute = Der Parameter '{$name}' ist immer dasselbe Objekt und wird an {$count} Methoden übergeben. Er sollte stattdessen ein Attribut sein.
 
-utility-exp-final = Utility-Klasse ist nicht final
-utility-exp-constructor = Utility-Klassen müssen genau einen privaten und parameterlosen Konstruktor haben
+parameter-group-should-be-class = Die Parameter '{$parameters}' werden gemeinsam an die Methoden '{$methods}' übergeben. Sie gehören zusammen und sollten in einer Klasse zusammengefasst werden.
+
+utility-final = Utility-Klasse ist nicht final
+utility-constructor = Utility-Klassen müssen genau einen privaten und parameterlosen Konstruktor haben
 
 static-field-should-be-instance = Das statische Attribut '{$name}' sollte ein Instanzattribut sein.
 
-constants-class-exp = Konstanten sollten in der Klasse gespeichert werden in der sie auch verwendet werden und
+constants-class = Konstanten sollten in der Klasse gespeichert werden in der sie auch verwendet werden und
                       nicht in einer separaten Klasse.
 
-empty-interface-exp = Interfaces sollten nicht leer sein.
+empty-interface = Interfaces sollten nicht leer sein.
 
 ui-input-separation = Eingaben sollten nicht im Programm verteilt sein. Wurde auch verwendet in {$first}.
 ui-output-separation = Ausgaben sollten nicht im Programm verteilt sein. Wurde auch verwendet in {$first}.

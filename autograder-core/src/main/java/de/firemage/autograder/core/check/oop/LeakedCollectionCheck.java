@@ -4,6 +4,7 @@ import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.check.utils.Option;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.VariableUtil;
 import de.firemage.autograder.core.integrated.StatementUtil;
@@ -14,8 +15,6 @@ import de.firemage.autograder.core.integrated.UsesFinder;
 import spoon.reflect.code.CtAssignment;
 import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.code.CtExpression;
-import spoon.reflect.code.CtFieldRead;
-import spoon.reflect.code.CtFieldWrite;
 import spoon.reflect.code.CtLambda;
 import spoon.reflect.code.CtNewArray;
 import spoon.reflect.code.CtReturn;
@@ -135,8 +134,8 @@ public class LeakedCollectionCheck extends IntegratedCheck {
             }
 
             // we only care about arrays and collections for now
-            if (!TypeUtil.isSubtypeOf(ctExpression.getType(), java.util.Collection.class) &&
-                !TypeUtil.isSubtypeOf(ctExpression.getType(), java.util.Map.class)) {
+            if (!TypeUtil.isSubtypeOf(ExpressionUtil.getExpressionType(ctExpression), java.util.Collection.class) &&
+                !TypeUtil.isSubtypeOf(ExpressionUtil.getExpressionType(ctExpression), java.util.Map.class)) {
                 // not a collection
                 return false;
             }
@@ -321,7 +320,9 @@ public class LeakedCollectionCheck extends IntegratedCheck {
                 return Stream.of(ctReturn);
             }
 
-            return ctStatement.filterChildren(new TypeFilter<>(CtReturn.class)).list(CtReturn.class).stream();
+            // a return in a lambda or anonymous class does not leave this executable
+            return ctStatement.filterChildren(new TypeFilter<>(CtReturn.class)).list(CtReturn.class).stream()
+                .filter(ctReturn -> ctReturn.getParent(CtExecutable.class) == ctExecutable);
         }).toList();
 
         for (CtReturn<?> ctReturn : returns) {

@@ -1,16 +1,34 @@
 package de.firemage.autograder.core.integrated;
 
+import spoon.javadoc.api.StandardJavadocTagType;
+import spoon.javadoc.api.elements.JavadocBlockTag;
 import spoon.javadoc.api.elements.JavadocElement;
+import spoon.javadoc.api.elements.JavadocReference;
 import spoon.javadoc.api.parsing.JavadocParser;
 import spoon.processing.FactoryAccessor;
+import spoon.reflect.code.CtCatch;
+import spoon.reflect.code.CtCatchVariable;
+import spoon.reflect.code.CtConstructorCall;
+import spoon.reflect.code.CtExecutableReferenceExpression;
+import spoon.reflect.code.CtExpression;
+import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtJavaDoc;
+import spoon.reflect.code.CtNewClass;
+import spoon.reflect.code.CtThrow;
+import spoon.reflect.code.CtTry;
+import spoon.reflect.code.CtTryWithResource;
 import spoon.reflect.cu.SourcePosition;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtExecutable;
 import spoon.reflect.declaration.CtPackage;
 import spoon.reflect.declaration.CtParameter;
+import spoon.reflect.reference.CtExecutableReference;
+import spoon.reflect.reference.CtTypeReference;
+import spoon.reflect.visitor.CtScanner;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -23,9 +41,122 @@ import java.util.Set;
 import java.util.function.Function;
 
 public final class ElementUtil {
+    // The source start is only unique within one file, so the file is compared first.
+    public static final Comparator<CtElement> SOURCE_ORDER = Comparator
+        .comparing((CtElement ctElement) -> ctElement.getPosition().getFile().getPath())
+        .thenComparingInt(ctElement -> ctElement.getPosition().getSourceStart());
+
     private ElementUtil() {
     }
 
+
+    /**
+     * Whether the thrown exception leaves the scope, which is an executable or the body of a try statement. It does not
+     * leave the scope if it is caught in between or thrown in another executable, like a lambda.
+     *
+     * @param statement the throw statement inside the scope
+     * @param scope the executable or try statement to leave
+     * @return true if the exception leaves the scope
+     */
+    public static boolean escapes(CtThrow statement, CtElement scope) {
+        CtTypeReference<?> thrownType = ExpressionUtil.getExpressionType(statement.getThrownExpression());
+        CtElement child = statement;
+        for (CtElement parent : parents(statement)) {
+            if (parent == scope || parent instanceof CtExecutable<?>) {
+                return parent == scope;
+            }
+            // A try's handlers only catch exceptions from its body, including nested blocks.
+            if (parent instanceof CtTry tryStatement && child == tryStatement.getBody()
+                && tryStatement.getCatchers().stream()
+                    .map(CtCatch::getParameter)
+                    .map(CtCatchVariable::getMultiTypes)
+                    .flatMap(List::stream)
+                    .anyMatch(thrownType::isSubtypeOf)) {
+                return false;
+            }
+            child = parent;
+        }
+        return false;
+    }
+
+    /**
+     * Returns the types thrown by the element. These are the types of its throw statements and the types declared by
+     * the executables it uses. Types that a try statement in the element catches do not count, unless they are thrown
+     * again by one of its catch blocks or its finally block.
+     *
+     * @param ctElement the element to search, it is included in the search
+     * @return the thrown types, which might contain duplicates
+     */
+    public static List<CtTypeReference<?>> getThrownTypes(CtElement ctElement) {
+        List<CtTypeReference<?>> thrownExceptions = new ArrayList<>();
+        ctElement.accept(new CtScanner() {
+            @Override
+            public void visitCtThrow(CtThrow ctThrow) {
+                thrownExceptions.add(ExpressionUtil.getExpressionType(ctThrow.getThrownExpression()));
+                super.visitCtThrow(ctThrow);
+            }
+
+            @Override
+            public void visitCtTry(CtTry ctTry) {
+                this.scanTry(ctTry, List.of());
+            }
+
+            @Override
+            public void visitCtTryWithResource(CtTryWithResource ctTryWithResource) {
+                this.scanTry(ctTryWithResource, ctTryWithResource.getResources());
+            }
+
+            // the resources and the body are caught by the catch blocks, the catch blocks and the finally block are not
+            private void scanTry(CtTry ctTry, List<? extends CtElement> resources) {
+                int bodyStart = thrownExceptions.size();
+                this.scan(resources);
+                this.scan(ctTry.getBody());
+                List<CtTypeReference<?>> caughtTypes = ctTry.getCatchers()
+                    .stream()
+                    .map(CtCatch::getParameter)
+                    .map(CtCatchVariable::getMultiTypes)
+                    .flatMap(List::stream)
+                    .toList();
+                thrownExceptions.subList(bodyStart, thrownExceptions.size())
+                    .removeIf(thrownType -> caughtTypes.stream().anyMatch(thrownType::isSubtypeOf));
+                this.scan(ctTry.getCatchers());
+                this.scan(ctTry.getFinalizer());
+            }
+
+            private <T> void recordExecutableReference(CtExecutableReference<?> ctExecutableReference) {
+                var executable = MethodUtil.getExecutableDeclaration(ctExecutableReference);
+                if (executable != null) {
+                    thrownExceptions.addAll(executable.getThrownTypes());
+                }
+            }
+
+            @Override
+            public <T> void visitCtInvocation(CtInvocation<T> invocation) {
+                this.recordExecutableReference(invocation.getExecutable());
+                super.visitCtInvocation(invocation);
+            }
+
+            @Override
+            public <T> void visitCtConstructorCall(CtConstructorCall<T> ctConstructorCall) {
+                this.recordExecutableReference(ctConstructorCall.getExecutable());
+                super.visitCtConstructorCall(ctConstructorCall);
+            }
+
+            @Override
+            public <T> void visitCtNewClass(CtNewClass<T> ctNewClass) {
+                this.recordExecutableReference(ctNewClass.getExecutable());
+                super.visitCtNewClass(ctNewClass);
+            }
+
+            @Override
+            public <T, E extends CtExpression<?>> void visitCtExecutableReferenceExpression(CtExecutableReferenceExpression<T, E> expression) {
+                this.recordExecutableReference(expression.getExecutable());
+                super.visitCtExecutableReferenceExpression(expression);
+            }
+        });
+
+        return thrownExceptions;
+    }
 
     public static boolean isAnyNestedOrSame(CtElement ctElement, Set<? extends CtElement> potentialParents) {
         // CtElement::hasParent will recursively call itself until it reaches the root
@@ -121,6 +252,25 @@ public final class ElementUtil {
             // The javadoc in question was:  "/**\n     * @param length the {@param string} and {@param value}.\n     */"
             return List.of();
         }
+    }
+
+    /**
+     * Returns the types of the throws and exception tags. Types that javadoc can not resolve are left out.
+     *
+     * @param javadoc the javadoc to search
+     * @return the documented exception types
+     */
+    public static List<CtTypeReference<?>> getDocumentedExceptions(CtJavaDoc javadoc) {
+        List<CtTypeReference<?>> exceptions = new ArrayList<>();
+        for (JavadocElement element : parseJavadoc(javadoc)) {
+            if (element instanceof JavadocBlockTag tag
+                && (tag.getTagType() == StandardJavadocTagType.THROWS || tag.getTagType() == StandardJavadocTagType.EXCEPTION)
+                && tag.getArgument(JavadocReference.class).map(JavadocReference::getReference).orElse(null)
+                    instanceof CtTypeReference<?> exception) {
+                exceptions.add(exception);
+            }
+        }
+        return exceptions;
     }
 
     private record IdentityKey<T>(T value) {

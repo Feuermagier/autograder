@@ -28,7 +28,7 @@ public class InterfaceBadPractices extends IntegratedCheck {
                 if (methods.isEmpty() && fields.isEmpty()) {
                     addLocalProblem(
                         ctInterface,
-                        new LocalizedMessage("empty-interface-exp"),
+                        new LocalizedMessage("empty-interface"),
                         ProblemType.EMPTY_INTERFACE
                     );
 
@@ -40,7 +40,7 @@ public class InterfaceBadPractices extends IntegratedCheck {
                     // interface is only used for constants
                     addLocalProblem(
                         ctInterface,
-                        new LocalizedMessage("constants-class-exp"),
+                        new LocalizedMessage("constants-class"),
                         ProblemType.DO_NOT_HAVE_CONSTANTS_CLASS
                     );
                 }

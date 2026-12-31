@@ -41,7 +41,7 @@ public final class StructuralHashCodeVisitor extends CtScanner {
 
     @Override
     public void scan(CtRole ctRole, CtElement element) {
-        if (StructuralEqualsVisitor.shouldSkip(ctRole, element, this.isAllowedDifference)) {
+        if (StructuralEqualsVisitor.isIgnored(ctRole) || this.isAllowedDifference.test(ctRole, element)) {
             return;
         }
         this.builder.append(ctRole);

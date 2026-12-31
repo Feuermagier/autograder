@@ -12,17 +12,24 @@ import java.util.List;
 
 @ExecutableCheck(reportedProblems = { ProblemType.UNCHECKED_TYPE_CAST })
 public class UncheckedTypeCast extends IntegratedCheck {
-    private static final List<String> WARNING_CODES = List.of(
-        // the code for an unchecked cast
-        "compiler.warn.prob.found.req"
-    );
+    // The compiler uses the same code for unchecked casts and unchecked conversions
+    private static final String WARNING_CODE = "compiler.warn.prob.found.req";
+    private static final String UNCHECKED_CAST = "unchecked cast";
+
+    // For `List<String> list = new ArrayList();` the compiler warns about an unchecked conversion. There is no cast in
+    // the code, the problem is the raw type, which is already reported by DoNotUseRawTypes.
+    //
+    // The only difference between the two is the message, which does not depend on the language of the user.
+    private static boolean isUncheckedCast(CompilationDiagnostic diagnostic) {
+        return diagnostic.code().equals(WARNING_CODE) && diagnostic.message().contains(UNCHECKED_CAST);
+    }
 
     @Override
     protected void check(StaticAnalysis staticAnalysis) {
         CompilationResult result = staticAnalysis.getCompilationResult();
         List<CompilationDiagnostic> diagnostics = result.diagnostics()
               .stream()
-              .filter(diagnostic -> WARNING_CODES.contains(diagnostic.code()))
+              .filter(UncheckedTypeCast::isUncheckedCast)
               .toList();
 
         for (CompilationDiagnostic diagnostic : diagnostics) {

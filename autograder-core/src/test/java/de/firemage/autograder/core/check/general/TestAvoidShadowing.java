@@ -437,6 +437,37 @@ class TestAvoidShadowing extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testUnnamedVariables() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                Map.entry(
+                    "Test",
+                    """
+                        import java.util.List;
+                        import java.util.function.Function;
+
+                        public class Test {
+                            String s = "";
+
+                            void unnamed(List<String> list) {
+                                try {
+                                    Integer.parseInt("1");
+                                } catch (NumberFormatException _) {
+                                    System.out.println(1);
+                                }
+                                Function<String, String> f = _ -> "a";
+                                for (String _ : list) {
+                                    System.out.println(f.apply("b"));
+                                }
+                            }
+                        }
+                        """
+                )
+            )
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
 }
-
-

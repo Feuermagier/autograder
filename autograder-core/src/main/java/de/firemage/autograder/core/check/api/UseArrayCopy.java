@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.api;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.FactoryUtil;
 import de.firemage.autograder.core.integrated.ForLoopRange;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
@@ -10,6 +11,7 @@ import de.firemage.autograder.core.integrated.MethodUtil;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
+import de.firemage.autograder.core.integrated.UsesFinder;
 import de.firemage.autograder.core.integrated.VariableUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.BinaryOperatorKind;
@@ -28,6 +30,7 @@ import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.code.UnaryOperatorKind;
 import spoon.reflect.factory.Factory;
+import spoon.reflect.reference.CtTypeReference;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,16 +49,20 @@ public class UseArrayCopy extends IntegratedCheck {
             return true;
         }
         if (expression instanceof CtFieldRead<?> read) {
-            return read.getVariable().getSimpleName().equals("length")
-                && VariableUtil.isLocalOrParameterRead(read.getTarget())
-                && read.getTarget().getType() != null
-                && read.getTarget().getType().isArray();
+            if (!read.getVariable().getSimpleName().equals("length") || !VariableUtil.isLocalOrParameterRead(read.getTarget())) {
+                return false;
+            }
+
+            CtTypeReference<?> targetType = ExpressionUtil.getExpressionType(read.getTarget());
+            return targetType != null && targetType.isArray();
         }
-        return expression instanceof CtInvocation<?> invocation
-            && VariableUtil.isLocalOrParameterRead(invocation.getTarget())
-            && invocation.getTarget().getType() != null
-            && TypeUtil.isTypeEqualTo(invocation.getTarget().getType(), String.class)
-            && MethodUtil.isSignatureEqualTo(invocation.getExecutable(), int.class, "length");
+        if (expression instanceof CtInvocation<?> invocation && VariableUtil.isLocalOrParameterRead(invocation.getTarget())) {
+            CtTypeReference<?> targetType = ExpressionUtil.getExpressionType(invocation.getTarget());
+            return targetType != null
+                && TypeUtil.isTypeEqualTo(targetType, String.class)
+                && MethodUtil.isSignatureEqualTo(invocation.getExecutable(), int.class, "length");
+        }
+        return false;
     }
 
     private record Term(CtExpression<?> expression, boolean positive) {}
@@ -148,6 +155,12 @@ public class UseArrayCopy extends IntegratedCheck {
             && VariableUtil.isEffectivelyFinal(otherVariable);
     }
 
+    // System.arraycopy evaluates the array only once
+    private static boolean isSameArrayInEveryIteration(CtExpression<?> array, ForLoopRange range) {
+        return ExpressionUtil.isSideEffectFree(array)
+            && !UsesFinder.variableUses(range.loopVariable().getDeclaration()).nestedIn(array).hasAny();
+    }
+
     private void checkArrayCopy(CtFor ctFor) {
         ForLoopRange range = ForLoopRange.fromCtFor(ctFor).orElse(null);
         List<CtStatement> statements = StatementUtil.getEffectiveStatements(ctFor.getBody());
@@ -157,6 +170,8 @@ public class UseArrayCopy extends IntegratedCheck {
             || !(assignment.getAssigned() instanceof CtArrayAccess<?, ?> destination)
             || !(assignment.getAssignment() instanceof CtArrayAccess<?, ?> source)
             || destination.getTarget() == null || source.getTarget() == null
+            || !isSameArrayInEveryIteration(destination.getTarget(), range)
+            || !isSameArrayInEveryIteration(source.getTarget(), range)
             || !source.getTypeCasts().isEmpty()
             || !hasCompatibleComponentTypes(source, destination)) {
             return;

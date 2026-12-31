@@ -9,7 +9,6 @@ import de.firemage.autograder.core.integrated.StaticAnalysis;
 import spoon.reflect.declaration.CtPackage;
 import spoon.reflect.declaration.CtType;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -24,7 +23,10 @@ public class DefaultPackageCheck extends IntegratedCheck {
             return;
         }
 
-        List<CtType<?>> typesInDefaultPackage = new ArrayList<>(defaultPackage.getTypes());
+        // A compact source file has an implicit class without a valid position. It cannot declare a package anyway.
+        List<CtType<?>> typesInDefaultPackage = defaultPackage.getTypes().stream()
+            .filter(ctType -> !ctType.isImplicit())
+            .toList();
 
         if (typesInDefaultPackage.isEmpty()) {
             return;

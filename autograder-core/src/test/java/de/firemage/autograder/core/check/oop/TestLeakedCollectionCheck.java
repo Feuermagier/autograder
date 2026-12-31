@@ -299,6 +299,38 @@ class TestLeakedCollectionCheck extends AbstractCheckTest {
     }
 
     @Test
+    void testReturnInLambdaDoesNotReturnFromMethod() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+                import java.util.ArrayList;
+                import java.util.function.Supplier;
+
+                public class Test {
+                    private List<String> list = new ArrayList<>();
+
+                    public int count() {
+                        Supplier<List<String>> supplier = () -> { return list; };
+                        return supplier.get().size();
+                    }
+
+                    public List<String> get() {
+                        Supplier<List<String>> supplier = () -> { return list; };
+                        return list;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsLeakedReturn(problems.next(), "get", "list");
+        assertEqualsLeakedReturn(problems.next(), "lambda$0", "list");
+        assertEqualsLeakedReturn(problems.next(), "lambda$1", "list");
+
+        problems.assertExhausted();
+    }
+
+    @Test
     void testEnumArrayReturn() throws IOException, LinterException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "FieldKind",

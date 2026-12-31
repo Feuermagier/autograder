@@ -46,11 +46,14 @@ class TestIsEmptyReimplementationCheck extends AbstractCheckTest {
 
                         //# not ok
                         var isEmpty = foo.equals("");
-                        var k = "".equals("hello");
 
                         //# ok
                         foo.equals("foo");
                         foo.equals(null);
+                        var k = "".equals("hello");
+                        var l = "".equals(foo);
+                        Object obj = foo;
+                        var m = "".equals(obj);
 
                         //# not ok
                         var a = foo.length() == 0;
@@ -72,7 +75,6 @@ class TestIsEmptyReimplementationCheck extends AbstractCheckTest {
 
 
         assertEqualsIsEmpty("foo.equals(\"\")", "foo.isEmpty()", problems.next());
-        assertEqualsIsEmpty("\"\".equals(\"hello\")", "\"hello\".isEmpty()", problems.next());
         assertEqualsIsEmpty("foo.length() == 0", "foo.isEmpty()", problems.next());
         assertEqualsIsEmpty("foo.length() >= 1", "!foo.isEmpty()", problems.next());
         assertEqualsIsEmpty("foo.length() > 0", "!foo.isEmpty()", problems.next());

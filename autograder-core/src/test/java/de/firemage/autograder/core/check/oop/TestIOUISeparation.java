@@ -345,6 +345,96 @@ class TestIOUISeparation extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "System.in.read()",
+        "new java.io.BufferedReader(new java.io.InputStreamReader(System.in)).readLine()",
+        "System.console().readLine()"
+    })
+    void testOtherInput(String read) throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                makeClass("a", "Reader", List.of("""
+                    void interact() throws java.io.IOException {
+                        %s;
+                    }
+                    """.formatted(read))),
+                makeClass("b", "Legacy", true, false)
+            )
+        ), PROBLEM_TYPES);
+
+        assertEquals(ProblemType.UI_INPUT_SEPARATION, problems.next().getProblemType());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testPassingSystemInIsNoInput() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                makeClass("a", "Starter", List.of("""
+                    Object start() {
+                        return new b.View(System.in);
+                    }
+                    """)),
+                makeClass("b", "View", List.of("""
+                    public View(java.io.InputStream input) {
+                        Scanner scanner = new Scanner(input);
+                        scanner.nextLine();
+                    }
+                    """))
+            )
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "IO.readln(\"Name: \") | true",
+        "IO.readln() | false"
+    })
+    void testReadlnPrompt(String read, boolean isOutput) throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                makeClass("a", "Reader", List.of("""
+                    void interact() {
+                        %s;
+                    }
+                    """.formatted(read))),
+                makeClass("b", "Legacy", false, true)
+            )
+        ), PROBLEM_TYPES);
+
+        if (isOutput) {
+            assertEquals(ProblemType.UI_OUTPUT_SEPARATION, problems.next().getProblemType());
+        }
+        problems.assertExhausted();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "System.out::println | true",
+        "IO::println | true",
+        "new StringBuilder()::append | false"
+    })
+    void testMethodReferences(String reference, boolean isOutput) throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceStrings(
+            Map.ofEntries(
+                makeClass("a", "Printer", List.of("""
+                    void interact() {
+                        java.util.List.of("a").forEach(%s);
+                    }
+                    """.formatted(reference))),
+                makeClass("b", "Legacy", false, true)
+            )
+        ), PROBLEM_TYPES);
+
+        if (isOutput) {
+            assertEquals(ProblemType.UI_OUTPUT_SEPARATION, problems.next().getProblemType());
+        }
+        problems.assertExhausted();
+    }
 }
 
 

@@ -69,6 +69,13 @@ public class UseModuloOperator extends IntegratedCheck {
             return;
         }
 
+        // the modulo of a limit below 1 is 0 or throws, which the comparison does not do
+        if (ExpressionUtil.resolveCtExpression(checkedValue) instanceof CtLiteral<?> checkedLiteral
+            && checkedLiteral.getValue() instanceof Integer checkedInteger
+            && checkedInteger < 1) {
+            return;
+        }
+
         if (condition.getKind() == BinaryOperatorKind.EQ) {
             addLocalProblem(
                 ctIf,

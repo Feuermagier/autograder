@@ -18,6 +18,7 @@ import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtFieldAccess;
 import spoon.reflect.code.CtFor;
 import spoon.reflect.code.CtLiteral;
+import spoon.reflect.code.CtOperatorAssignment;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.declaration.CtVariable;
@@ -40,6 +41,7 @@ public class UseArraysFill extends IntegratedCheck {
         if (statements.size() != 1
             || forLoopRange == null
             || !(statements.get(0) instanceof CtAssignment<?, ?> ctAssignment)
+            || ctAssignment instanceof CtOperatorAssignment<?, ?>
             || !(ctAssignment.getAssigned() instanceof CtArrayWrite<?> ctArrayWrite)
             || !(ctArrayWrite.getIndexExpression() instanceof CtVariableRead<?> index)
             || !(index.getVariable().equals(forLoopRange.loopVariable()))) {

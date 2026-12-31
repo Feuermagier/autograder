@@ -103,7 +103,7 @@ public class TypeJavadocCheck extends IntegratedCheck {
             this.addLocalProblem(
                 javadoc,
                 new LocalizedMessage(
-                    "javadoc-type-exp-invalid-author",
+                    "javadoc-type-invalid-author",
                     Map.of("authors", String.join(", ", invalidAuthors))
                 ),
                 ProblemType.INVALID_AUTHOR_TAG

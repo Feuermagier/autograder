@@ -551,6 +551,168 @@ class TestDuplicateCode extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testIncrementsMultipleVariablesOnlyUsedInDuplicate() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    public static void a(int wins, int rounds) {
+                        System.out.println("1");
+                        wins++;
+                        rounds++;
+                        System.out.println("3");
+                        System.out.println("4");
+                        System.out.println("5");
+                        System.out.println("6");
+                        System.out.println("7");
+                        System.out.println("8");
+                        System.out.println("9");
+                    }
+
+                    public static void b(int wins, int rounds) {
+                        System.out.println("1");
+                        wins++;
+                        rounds++;
+                        System.out.println("3");
+                        System.out.println("4");
+                        System.out.println("5");
+                        System.out.println("6");
+                        System.out.println("7");
+                        System.out.println("8");
+                        System.out.println("9");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testIncrementsSingleVariableOnlyUsedInDuplicate() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    public static void a(int wins, int rounds) {
+                        System.out.println("1");
+                        wins++;
+                        System.out.println("3");
+                        System.out.println("4");
+                        System.out.println("5");
+                        System.out.println("6");
+                        System.out.println("7");
+                        System.out.println("8");
+                        System.out.println("9");
+                        System.out.println("10");
+                    }
+
+                    public static void b(int wins, int rounds) {
+                        System.out.println("1");
+                        wins++;
+                        System.out.println("3");
+                        System.out.println("4");
+                        System.out.println("5");
+                        System.out.println("6");
+                        System.out.println("7");
+                        System.out.println("8");
+                        System.out.println("9");
+                        System.out.println("10");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertDuplicateCode(problems.next(), "Main:3-12", "Main:16-25");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testIncrementsFieldsOfSameObjectReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    private int wins;
+                    private int rounds;
+
+                    public void a() {
+                        System.out.println("1");
+                        this.wins++;
+                        this.rounds++;
+                        System.out.println("4");
+                        System.out.println("5");
+                        System.out.println("6");
+                        System.out.println("7");
+                        System.out.println("8");
+                        System.out.println("9");
+                        System.out.println("10");
+                    }
+
+                    public void b() {
+                        System.out.println("1");
+                        this.wins++;
+                        this.rounds++;
+                        System.out.println("4");
+                        System.out.println("5");
+                        System.out.println("6");
+                        System.out.println("7");
+                        System.out.println("8");
+                        System.out.println("9");
+                        System.out.println("10");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertDuplicateCode(problems.next(), "Main:6-15", "Main:19-28");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCompoundAssignmentsToFieldsOfSameObjectReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    private int wins;
+                    private int rounds;
+
+                    public void a() {
+                        System.out.println("1");
+                        this.wins += 1;
+                        this.rounds += 1;
+                        System.out.println("4");
+                        System.out.println("5");
+                        System.out.println("6");
+                        System.out.println("7");
+                        System.out.println("8");
+                        System.out.println("9");
+                        System.out.println("10");
+                    }
+
+                    public void b() {
+                        System.out.println("1");
+                        this.wins += 1;
+                        this.rounds += 1;
+                        System.out.println("4");
+                        System.out.println("5");
+                        System.out.println("6");
+                        System.out.println("7");
+                        System.out.println("8");
+                        System.out.println("9");
+                        System.out.println("10");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertDuplicateCode(problems.next(), "Main:6-15", "Main:19-28");
+
+        problems.assertExhausted();
+    }
 }
-
-

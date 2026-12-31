@@ -109,13 +109,13 @@ public record Compiler(AbstractTempLocation tempLocation, JavaVersion javaVersio
         List<CompilationDiagnostic> diagnostics = new ArrayList<>();
 
         Path jar;
-        try (AbstractTempLocation compilerOutput = this.tempLocation.createTempDirectory(input.getName() + "_compiled")) {
-            JavaFileManager fileManager = new SeparateBinaryFileManager(
-                compiler.getStandardFileManager(diagnosticCollector, Locale.US, charset),
-                compilerOutput.toPath().toFile(),
-                charset
-            );
-
+        try (AbstractTempLocation compilerOutput = this.tempLocation.createTempDirectory(input.getName() + "_compiled");
+             JavaFileManager fileManager = new SeparateBinaryFileManager(
+                 compiler.getStandardFileManager(diagnosticCollector, Locale.US, charset),
+                 compilerOutput.toPath().toFile(),
+                 charset
+             )
+        ) {
             boolean isSuccessful = compiler.getTask(
                 output,
                 fileManager,

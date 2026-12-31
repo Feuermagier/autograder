@@ -364,7 +364,7 @@ class TestRedundantConstructor extends AbstractCheckTest {
 
     private void assertEqualsRedundant(Problem problem) {
         assertEquals(
-            this.linter.translateMessage(new LocalizedMessage("implicit-constructor-exp")),
+            this.linter.translateMessage(new LocalizedMessage("implicit-constructor")),
             this.linter.translateMessage(problem.getExplanation())
         );
     }

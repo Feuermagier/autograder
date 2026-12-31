@@ -5,6 +5,7 @@ import de.firemage.autograder.core.integrated.VariableUtil;
 import de.firemage.autograder.core.integrated.CoreUtil;
 import spoon.reflect.code.CtCatchVariable;
 import spoon.reflect.code.CtExpression;
+import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLocalVariable;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.declaration.CtElement;
@@ -18,6 +19,7 @@ import java.util.LinkedHashSet;
 import java.util.SequencedSet;
 import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 
 public final class StructuralEqualsVisitor extends EqualsVisitor {
     private static final boolean IS_IN_DEBUG_MODE = CoreUtil.isInDebugMode();
@@ -47,73 +49,64 @@ public final class StructuralEqualsVisitor extends EqualsVisitor {
                 return ctVariable instanceof CtParameter<?> ctParameter && VariableUtil.isEffectivelyFinal(ctParameter);
             }
 
-            return false;
+            // Static calls are allowed even if their result might change, to still find the duplicate code around them.
+            // Their arguments have already been checked.
+            return e instanceof CtInvocation<?> ctInvocation && ctInvocation.getExecutable().isStatic();
         });
     };
 
     private final SequencedSet<Difference> differences;
-    private final BiPredicate<? super CtRole, Object> isAllowedDifference;
+    private final Predicate<? super Difference> isAllowedDifference;
 
     public record Difference(CtRole role, Object left, Object right) {}
 
     public static SequencedSet<Difference> findDifferences(CtElement left, CtElement right, BiPredicate<? super CtRole, Object> isAllowedDifference) {
-        var visitor = new StructuralEqualsVisitor(isAllowedDifference);
+        var visitor = new StructuralEqualsVisitor(onLeftSide(isAllowedDifference));
         visitor.checkEquals(left, right);
         return visitor.differences();
     }
 
-    public StructuralEqualsVisitor(BiPredicate<? super CtRole, Object> isAllowedDifference) {
+    public StructuralEqualsVisitor(Predicate<? super Difference> isAllowedDifference) {
         this.differences = new LinkedHashSet<>();
         this.isAllowedDifference = isAllowedDifference;
     }
 
     public static boolean equals(CtElement left, CtElement right, BiPredicate<? super CtRole, Object> isAllowedDifference) {
+        boolean result = equals(left, right, onLeftSide(isAllowedDifference));
+
+        // If two objects are equal according to the equals(Object) method, then calling
+        // the hashCode method on each of the two objects must produce the same integer result.
+        if (IS_IN_DEBUG_MODE && result) {
+            int leftHashCode = StructuralHashCodeVisitor.computeHashCode(left, isAllowedDifference);
+            int rightHashCode = StructuralHashCodeVisitor.computeHashCode(right, isAllowedDifference);
+
+            if (leftHashCode != rightHashCode) {
+                throw new IllegalStateException("StructuralHashCode is wrong for the equal objects: %s (hashCode=%d), %s (hashCode=%d)".formatted(left, leftHashCode, right, rightHashCode));
+            }
+        }
+
+        return result;
+    }
+
+    public static boolean equals(CtElement left, CtElement right, Predicate<? super Difference> isAllowedDifference) {
         return new StructuralEqualsVisitor(isAllowedDifference).checkEquals(left, right);
     }
 
-
-    public static boolean equals(CtElement left, CtElement right) {
-        throw new UnsupportedOperationException("Call the equals with isAllowedDifference instead.");
+    static Predicate<Difference> onLeftSide(BiPredicate<? super CtRole, Object> isAllowedDifference) {
+        return difference -> isAllowedDifference.test(difference.role(), difference.left());
     }
 
-    @Override
-    public boolean checkEquals(CtElement left, CtElement right) {
-        if (IS_IN_DEBUG_MODE) {
-            boolean result = super.checkEquals(left, right);
-            int leftHashCode = StructuralHashCodeVisitor.computeHashCode(left, this.isAllowedDifference);
-            int rightHashCode = StructuralHashCodeVisitor.computeHashCode(right, this.isAllowedDifference);
-
-            // If two objects are equal according to the equals(Object) method, then calling
-            // the hashCode method on each of the two objects must produce the same integer result.
-            if (result && leftHashCode != rightHashCode) {
-                throw new IllegalStateException("StructuralHashCode is wrong for the equal objects: %s (hashCode=%d), %s (hashCode=%d)".formatted(left, leftHashCode, right, rightHashCode));
-            }
-
-            return result;
-        }
-
-        return super.checkEquals(left, right);
-    }
-
-    public static boolean shouldSkip(CtRole role, Object element, BiPredicate<? super CtRole, Object> isAllowedDifference) {
-        if (role == null) {
-            return false;
-        }
-
-        if (ALLOWED_MISMATCHING_ROLES.contains(role)) {
-            return true;
-        }
-
-        // NOTE: element might be a collection of CtElements
-
-        return isAllowedDifference.test(role, element);
+    static boolean isIgnored(CtRole role) {
+        return role != null && ALLOWED_MISMATCHING_ROLES.contains(role);
     }
 
     @Override
     protected boolean fail(CtRole role, Object element, Object other) {
-        this.differences.add(new Difference(role, element, other));
+        Difference difference = new Difference(role, element, other);
+        this.differences.add(difference);
 
-        if (shouldSkip(role, element, this.isAllowedDifference)) {
+        // NOTE: element might be a collection of CtElements
+        if (isIgnored(role) || this.isAllowedDifference.test(difference)) {
             return false;
         }
 

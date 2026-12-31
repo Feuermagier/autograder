@@ -114,8 +114,11 @@ public final class RemoveRedundantCasts implements Fold {
             // skipped: long -> int -> short => long -> short
             //
             // long -> int -> long can not be optimized, because that would change the runtime behavior
+            //
+            // double -> int -> float can not skip the int cast, although int -> float is widening: the int cast
+            // cuts off the fraction, so skipping it would change the runtime behavior.
 
-            if (nextType != null && !canBeImplicitlyCastTo(currentType, nextType)) {
+            if (nextType != null && !canBeImplicitlyCastTo(currentType, nextType) && !canBeImplicitlyCastTo(newType, nextType)) {
                 continue;
             }
 

@@ -5,6 +5,7 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
+import de.firemage.autograder.core.integrated.MethodUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
@@ -23,10 +24,8 @@ public class UseStringFormatted extends IntegratedCheck {
         boolean hasInvokedStringFormat = ctInvocation.getTarget() instanceof CtTypeAccess<?> ctTypeAccess
             // ensure the method is called on java.lang.String
             && TypeUtil.isTypeEqualTo(ctTypeAccess.getAccessedType(), java.lang.String.class)
-            && ctInvocation.getExecutable().getSimpleName().equals("format")
-            && !ctInvocation.getArguments().isEmpty()
-            // ensure the first argument is a string (this ignores String.format(Locale, String, Object...))
-            && TypeUtil.isTypeEqualTo(ctInvocation.getArguments().get(0).getType(), java.lang.String.class);
+            // format(String, Object...), this ignores String.format(Locale, String, Object...)
+            && MethodUtil.isSignatureEqualTo(ctInvocation.getExecutable(), String.class, "format", String.class, Object[].class);
 
         if (!hasInvokedStringFormat) {
             return;
@@ -44,7 +43,7 @@ public class UseStringFormatted extends IntegratedCheck {
         }
 
         String output = "%s.formatted(%s)".formatted(
-            format,
+            ExpressionUtil.toReceiverString(format),
             args.stream().map(CtExpression::toString).reduce((a, b) -> a + ", " + b).orElse("")
         );
 

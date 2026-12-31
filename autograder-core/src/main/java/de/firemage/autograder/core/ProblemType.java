@@ -70,6 +70,12 @@ public enum ProblemType implements AbstractProblemType {
     DUPLICATE_IF_BLOCK,
 
     /**
+     * Reports switch cases with the same body that could be combined into one case.
+     */
+    @HasFalsePositives
+    DUPLICATE_SWITCH_CASE,
+
+    /**
      * Reports unused assignments
      */
     @HasFalsePositives
@@ -153,7 +159,7 @@ public enum ProblemType implements AbstractProblemType {
     COLLECTION_IS_EMPTY_REIMPLEMENTED,
 
     /**
-     * When someone does for example "".equals(str) instead of str.isEmpty().
+     * When someone does for example str.equals("") instead of str.isEmpty().
      */
     @HasFalsePositives
     STRING_IS_EMPTY_REIMPLEMENTED,
@@ -279,7 +285,7 @@ public enum ProblemType implements AbstractProblemType {
     /**
      * Reports code where generics are explicitly typed instead of letting the java compiler do its job; new ArrayList<String>() instead of new ArrayList<>().
      * <br>
-     * This check uses a very complicated implementation.
+     * Only reports declarations, assignments and returns where the expected type has the same type arguments.
      */
     @HasFalsePositives
     UNUSED_DIAMOND_OPERATOR,
@@ -333,8 +339,6 @@ public enum ProblemType implements AbstractProblemType {
 
     /**
      * Reports code where a method returns void and has an explicit return statement at the end.
-     * <br>
-     * The check is implemented by PMD, so it can break any time and it is difficult to fix false-positives.
      */
     @HasFalsePositives
     REDUNDANT_VOID_RETURN,
@@ -445,11 +449,10 @@ public enum ProblemType implements AbstractProblemType {
     EXCEPTION_SHOULD_NEVER_BE_CAUGHT,
 
     /**
-     * Reports occurrences where a runtime exception is caught.
+     * Reports occurrences where a runtime exception, Exception or Throwable is caught.
      * <br>
      * This check has "false-positives" because it is not always wrong to catch a runtime exception.
-     * For example NumberFormatException or DateTimeParseException. Depending on the assignment new
-     * packages are allowed, so this will always have some false-positives.
+     * Depending on the assignment new packages are allowed, so this will always have some false-positives.
      */
     @HasFalsePositives
     RUNTIME_EXCEPTION_CAUGHT,
@@ -487,8 +490,7 @@ public enum ProblemType implements AbstractProblemType {
     /**
      * Reports code where the type parameter of a generic class are omitted. For example new ArrayList() instead of new ArrayList<String>().
      * <br>
-     * This check likely has false-positives, because of the way spoon works. It also does not work with arrays {@link java.util.ArrayList[]},
-     * because of the way spoon represents them.
+     * This check likely has false-positives, because of the way spoon works.
      */
     @HasFalsePositives
     DO_NOT_USE_RAW_TYPES,
@@ -774,6 +776,36 @@ public enum ProblemType implements AbstractProblemType {
     COMMON_REIMPLEMENTATION_ITERABLE_DUPLICATES,
 
     /**
+     * Reports loops that search for an element, which could be replaced with a call to Collection#contains.
+     */
+    @HasFalsePositives
+    USE_CONTAINS,
+
+    /**
+     * Reports loops that count the elements equal to a value, which could be replaced with a call to Collections#frequency.
+     */
+    @HasFalsePositives
+    USE_COLLECTIONS_FREQUENCY,
+
+    /**
+     * Reports calls like list.get(list.size() - 1), which could be replaced with a call to List#getLast.
+     */
+    @HasFalsePositives
+    USE_GET_LAST,
+
+    /**
+     * Reports a parameter that is always the same object in the methods of a class, it should be an attribute instead.
+     */
+    @HasFalsePositives
+    PARAMETER_SHOULD_BE_ATTRIBUTE,
+
+    /**
+     * Reports parameters that are passed together to several methods, because they belong together in a class.
+     */
+    @HasFalsePositives
+    PARAMETER_GROUP_SHOULD_BE_CLASS,
+
+    /**
      * Reports abstract classes that do not have any abstract methods.
      */
     @HasFalsePositives
@@ -858,6 +890,12 @@ public enum ProblemType implements AbstractProblemType {
      */
     @HasFalsePositives
     REDUNDANT_NEGATION,
+
+    /**
+     * Reports code like while (true) { if (done) { break; } ... } that could use while (!done) instead.
+     */
+    @HasFalsePositives
+    REDUNDANT_LOOP_CONTROL,
 
     /**
      * Reports code like a = a + 1 instead of a += 1.

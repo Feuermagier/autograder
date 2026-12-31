@@ -5,6 +5,7 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.declaration.CtClass;
 import spoon.reflect.reference.CtTypeReference;
@@ -23,7 +24,7 @@ public class ExtendsObjectCheck extends IntegratedCheck {
                     return;
                 }
 
-                if (ctClass.getFactory().Type().createReference(java.lang.Object.class).equals(ctTypeReference)) {
+                if (TypeUtil.isTypeEqualTo(ctTypeReference, Object.class)) {
                     addLocalProblem(
                         ctTypeReference,
                         new LocalizedMessage("extends-object"),

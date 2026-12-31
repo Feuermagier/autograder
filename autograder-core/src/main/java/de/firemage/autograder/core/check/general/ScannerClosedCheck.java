@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.general;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import spoon.processing.AbstractProcessor;
@@ -33,7 +34,9 @@ public class ScannerClosedCheck extends IntegratedCheck {
                     && ctInvocation.getExecutable() != null
                     && ctInvocation.getExecutable().getSimpleName().equals("close")
                     && ctInvocation.getTarget() != null
-                    && scannerType.equals(ctInvocation.getTarget().getType())
+                    // both close a scanner: ((AutoCloseable) scanner).close() and ((Scanner) holder[0]).close()
+                    && (scannerType.equals(ctInvocation.getTarget().getType())
+                        || scannerType.equals(ExpressionUtil.getExpressionType(ctInvocation.getTarget())))
                 ).first() != null;
 
                 if (!isClosed && ctConstructorCall.getParent(CtTryWithResource.class) == null) {

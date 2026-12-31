@@ -342,9 +342,12 @@ public class UsesFinder {
             if (variableAccess.getParent(CtExecutable.class) instanceof CtConstructor<?> ctConstructor && ctConstructor.isCompactConstructor()) {
                 variable = ctConstructor.getDeclaringType().getField(variableAccess.getVariable().getSimpleName());
 
-                var accesses = this.variableUses.computeIfAbsent(variable, k -> Collections.newSetFromMap(new IdentityHashMap<>()));
-                accesses.add(variableAccess);
-                this.variableAccessDeclarations.put(variableAccess, variable);
+                // it is null for a local variable of the compact constructor
+                if (variable != null) {
+                    var accesses = this.variableUses.computeIfAbsent(variable, k -> Collections.newSetFromMap(new IdentityHashMap<>()));
+                    accesses.add(variableAccess);
+                    this.variableAccessDeclarations.put(variableAccess, variable);
+                }
             }
         }
 

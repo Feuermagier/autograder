@@ -146,6 +146,65 @@ class TestMathReimplementation extends AbstractCheckTest {
     }
 
     @Test
+    void testMaxMinAssignmentToNarrowTypeNeedsCast() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    public static void foo(char a, short s, int i) {
+                        if (a < 'c') {
+                            a = 'c';
+                        }
+
+                        if (s > 2) {
+                            s = 2;
+                        }
+
+                        if (i < 3) {
+                            i = 3;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "a = (char) Math.max(a, 'c')");
+        assertEqualsReimplementation(problems.next(), "s = (short) Math.min(s, 2)");
+        assertEqualsReimplementation(problems.next(), "i = Math.max(i, 3)");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testMaxMinCompoundAssignmentIsIgnored() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    public static int then(int a, int b) {
+                        if (a < b) {
+                            a += b;
+                        }
+                        return a;
+                    }
+
+                    public static int otherwise(int a, int b) {
+                        int m = 0;
+                        if (a < b) {
+                            m = b;
+                        } else {
+                            m += a;
+                        }
+                        return m;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
     void testMaxChangedAssignment() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Main",
@@ -272,6 +331,197 @@ class TestMathReimplementation extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testOperandsWithSideEffects() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Scanner;
+
+                public class Test {
+                    private int max;
+
+                    void foo(int a, Scanner scanner, int[] values) {
+                        if (a < scanner.nextInt()) {
+                            a = scanner.nextInt();
+                        }
+                        if (scanner.nextInt() > a) {
+                            a = scanner.nextInt();
+                        }
+                        double b = Math.sqrt(scanner.nextInt() * scanner.nextInt() + a * a);
+                        if (this.max < values[0]) {
+                            this.max = values[0];
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "this.max = Math.max(this.max, values[0])");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testOperandsWithCalls() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.ArrayList;
+                import java.util.List;
+
+                public class Test {
+                    record Point(int x) {}
+
+                    static class Person {
+                        private int age;
+                        private int count;
+
+                        int getAge() {
+                            return this.age;
+                        }
+
+                        int nextCount() {
+                            this.count += 1;
+                            return this.count;
+                        }
+                    }
+
+                    static class Base {
+                        private int y;
+
+                        int getY() {
+                            return this.y;
+                        }
+                    }
+
+                    static class Sub extends Base {
+                        @Override
+                        int getY() {
+                            return 0;
+                        }
+                    }
+
+                    static class Counter extends ArrayList<Integer> {
+                        private int reads;
+
+                        @Override
+                        public Integer get(int index) {
+                            this.reads++;
+                            return super.get(index);
+                        }
+                    }
+
+                    private Person person = new Person();
+
+                    Person next() {
+                        this.person = new Person();
+                        return this.person;
+                    }
+
+                    void foo(int max, Person p, Point point, String word, List<Integer> values, Base base, Counter counter) {
+                        if (max < p.getAge()) {
+                            max = p.getAge();
+                        }
+                        if (max < point.x()) {
+                            max = point.x();
+                        }
+                        if (max < word.length()) {
+                            max = word.length();
+                        }
+                        if (max < values.get(0)) {
+                            max = values.get(0);
+                        }
+                        if (max < p.nextCount()) {
+                            max = p.nextCount();
+                        }
+                        if (max < next().getAge()) {
+                            max = next().getAge();
+                        }
+                        if (max < base.getY()) {
+                            max = base.getY();
+                        }
+                        if (max < counter.get(0)) {
+                            max = counter.get(0);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "max = Math.max(max, p.getAge())");
+        assertEqualsReimplementation(problems.next(), "max = Math.max(max, point.x())");
+        assertEqualsReimplementation(problems.next(), "max = Math.max(max, word.length())");
+        assertEqualsReimplementation(problems.next(), "max = Math.max(max, values.get(0))");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testOperandsReadFromMaps() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Map;
+
+                public class Test {
+                    void foo(int max, Map<String, Integer> ages, Map.Entry<String, Integer> entry) {
+                        if (max < ages.get("a")) {
+                            max = ages.get("a");
+                        }
+                        if (max < entry.getValue()) {
+                            max = entry.getValue();
+                        }
+                        if (max < ages.remove("a")) {
+                            max = ages.remove("a");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "max = Math.max(max, ages.get(\"a\"))");
+        assertEqualsReimplementation(problems.next(), "max = Math.max(max, entry.getValue())");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testOperandsWithNestedCalls() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    private int x;
+
+                    int getX() {
+                        return this.x;
+                    }
+
+                    int getDoubleX() {
+                        return getX() + getX();
+                    }
+
+                    int ping() {
+                        return pong();
+                    }
+
+                    int pong() {
+                        return ping();
+                    }
+
+                    void foo(int max) {
+                        if (max < getDoubleX()) {
+                            max = getDoubleX();
+                        }
+                        if (max < ping()) {
+                            max = ping();
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "max = Math.max(max, getDoubleX())");
+        problems.assertExhausted();
+    }
 }
-
-

@@ -82,6 +82,27 @@ class TestForLoopCanBeInvocation extends AbstractCheckTest {
     }
 
     @Test
+    void testAddAllCastReceiver() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.util.List;
+
+                public class Main {
+                    void foo(Object values, List<String> names) {
+                        for (String name : names) {
+                            ((List<String>) values).add(name);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "((List<String>) values).addAll(names)");
+        problems.assertExhausted();
+    }
+
+    @Test
     void testAddAllCast() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Main",

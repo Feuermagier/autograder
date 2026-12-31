@@ -53,8 +53,8 @@ public class ForToForEachLoop extends IntegratedCheck {
 
     public static final Function<CtVariableAccess<?>, Optional<CtVariableAccess<?>>> LOOP_VARIABLE_ACCESS_LIST = ctVariableAccess -> {
         if (ctVariableAccess.getParent() instanceof CtInvocation<?> ctInvocation
-                // && SpoonUtil.isSignatureEqualTo(ctInvocation.getExecutable(), Object.class, "get", int.class)
-                && ctInvocation.getExecutable().getSimpleName().equals("get")
+                // the return type is generic (E), so only the parameter is checked
+                && MethodUtil.isSignatureEqualTo(ctInvocation.getExecutable(), null, "get", int.class)
                 && ctInvocation.getTarget() instanceof CtVariableAccess<?> variableAccess
                 && TypeUtil.isSubtypeOf(variableAccess.getType(), java.util.List.class)) {
             return Optional.of(variableAccess);

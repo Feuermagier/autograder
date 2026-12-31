@@ -21,6 +21,7 @@ public class CompareCharValue extends IntegratedCheck {
     private static final int MAX_ASCII_VALUE = 127;
 
     private static Optional<Integer> getComparedIntegerValue(CtExpression<?> left, CtExpression<?> right) {
+        // getType() ignores the cast, so (int) character >= 64 is still reported
         if (!TypeUtil.isTypeEqualTo(left.getType(), char.class)
             || !(ExpressionUtil.resolveConstant(right) instanceof CtLiteral<?> literal && literal.getValue() instanceof Integer value)) {
             return Optional.empty();

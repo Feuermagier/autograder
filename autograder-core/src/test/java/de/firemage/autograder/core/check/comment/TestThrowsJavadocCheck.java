@@ -174,6 +174,67 @@ class TestThrowsJavadocCheck extends AbstractCheckTest {
         problems.assertExhausted();
     }
 
+    @Test
+    void testDocumentedByQualifiedNameOrSupertype() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.io.FileNotFoundException;
+                import java.io.IOException;
+
+                class Test {
+                    /** @throws java.io.IOException if it fails */
+                    public void qualified() throws IOException {
+                        throw new IOException();
+                    }
+
+                    /** @throws IOException if it fails */
+                    public void supertype() throws IOException {
+                        throw new FileNotFoundException();
+                    }
+
+                    /** @throws FileNotFoundException if it fails */
+                    public void subtype() throws IOException {
+                        throw new IOException();
+                    }
+                }
+                """
+        ), List.of(ProblemType.JAVADOC_UNDOCUMENTED_THROWS));
+
+        assertUndocumentedThrows(problems.next(), "IOException");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testDocumentedWhenJavadocParserFails() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.io.IOException;
+
+                class Test {
+                    /**
+                     * @param x the {@param x}
+                     * @throws IOException if it fails
+                     */
+                    public void documented(int x) throws IOException {
+                        throw new IOException();
+                    }
+
+                    /**
+                     * @param x the {@param x}
+                     */
+                    public void undocumented(int x) throws IOException {
+                        throw new IOException();
+                    }
+                }
+                """
+        ), List.of(ProblemType.JAVADOC_UNDOCUMENTED_THROWS));
+
+        assertUndocumentedThrows(problems.next(), "IOException");
+        problems.assertExhausted();
+    }
+
     private void assertUndocumentedThrows(Problem problem, String exception) {
         assertEquals(ProblemType.JAVADOC_UNDOCUMENTED_THROWS, problem.getProblemType());
         assertEquals(

@@ -5,10 +5,10 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.declaration.CtTypeInformation;
-import spoon.reflect.factory.TypeFactory;
 import spoon.reflect.reference.CtTypeReference;
 
 @ExecutableCheck(reportedProblems = { ProblemType.USE_ENUM_COLLECTION })
@@ -20,12 +20,10 @@ public class UseEnumCollection extends IntegratedCheck {
             public void process(CtConstructorCall<?> ctConstructorCall) {
                 if (ctConstructorCall.isImplicit() || !ctConstructorCall.getPosition().isValidPosition()) return;
 
-                TypeFactory typeFactory = ctConstructorCall.getFactory().Type();
                 CtTypeReference<?> type = ctConstructorCall.getType();
-                if ((
-                        type.isSubtypeOf(typeFactory.createReference(java.util.HashMap.class))
-                        || type.isSubtypeOf(typeFactory.createReference(java.util.HashSet.class))
-                ) && type.getActualTypeArguments().stream().findFirst().map(CtTypeInformation::isEnum).orElse(false)) {
+                // LinkedHashMap and LinkedHashSet keep the insertion order, which an enum collection would lose
+                if (TypeUtil.isTypeEqualTo(type, java.util.HashMap.class, java.util.HashSet.class)
+                    && type.getActualTypeArguments().stream().findFirst().map(CtTypeInformation::isEnum).orElse(false)) {
                     addLocalProblem(
                         ctConstructorCall,
                         new LocalizedMessage("use-enum-collection"),
