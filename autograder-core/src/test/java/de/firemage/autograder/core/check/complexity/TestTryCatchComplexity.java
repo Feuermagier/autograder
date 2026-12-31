@@ -288,6 +288,196 @@ class TestTryCatchComplexity extends AbstractCheckTest {
         assertTrue(problems.hasNext(), "At least one problem should be reported");
         assertEqualsTryCatchComplexity(problems.next());
     }
+
+    @Test
+    void testCommentsAreNotCounted() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+                "Main",
+                """
+                        public class Main {
+                            public static void main(String ...args) {
+                                try {
+                                    int v1 = 1;
+                                    int v2 = 2;
+                                    int v3 = 3;
+                                    int v4 = 4;
+                                    int v5 = 5;
+                                    int v6 = 6;
+                                    int v7 = 7;
+                                    int v8 = 8;
+                                    int v9 = 9;
+                                    int v10 = 10;
+                                    // comment
+                                    // comment
+                                    // comment
+                                    // comment
+                                    // comment
+                                    // comment
+                                    // comment
+                                    // comment
+                                } catch (Exception e) {
+                                    System.out.println("Hello");
+                                }
+                            }
+                        }
+                        """
+        ), List.of(ProblemType.TRY_CATCH_COMPLEXITY));
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCommentsInNestedTryAreNotCounted() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+                "Main",
+                """
+                        public class Main {
+                            public static void main(String ...args) {
+                                try {
+                                    try {
+                                        int a = 1;
+                                    } catch (Exception e) {
+                                        int b = 2;
+                                        int c = 3;
+                                        int d = 4;
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                    }
+                                } catch (Exception e) {
+                                    System.out.println("Hello");
+                                }
+                            }
+                        }
+                        """
+        ), List.of(ProblemType.TRY_CATCH_COMPLEXITY));
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCommentsInNestedBlockAreNotCounted() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+                "Main",
+                """
+                        public class Main {
+                            public static void main(String ...args) {
+                                try {
+                                    if (args.length == 0) {
+                                        int v1 = 1;
+                                        int v2 = 2;
+                                        int v3 = 3;
+                                        int v4 = 4;
+                                        int v5 = 5;
+                                        int v6 = 6;
+                                        int v7 = 7;
+                                        int v8 = 8;
+                                        int v9 = 9;
+                                        int v10 = 10;
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                        // comment
+                                    }
+                                } catch (Exception e) {
+                                    System.out.println("Hello");
+                                }
+                            }
+                        }
+                        """
+        ), List.of(ProblemType.TRY_CATCH_COMPLEXITY));
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testFifteenNestedStatementsAreNotReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+                "Main",
+                """
+                        public class Main {
+                            public static void main(String ...args) {
+                                try {
+                                    if (args.length == 0) {
+                                        int v1 = 1;
+                                        int v2 = 2;
+                                        int v3 = 3;
+                                        int v4 = 4;
+                                        int v5 = 5;
+                                        int v6 = 6;
+                                        int v7 = 7;
+                                        int v8 = 8;
+                                        int v9 = 9;
+                                        int v10 = 10;
+                                        int v11 = 11;
+                                        int v12 = 12;
+                                        int v13 = 13;
+                                        int v14 = 14;
+                                        // comment
+                                        // comment
+                                        // comment
+                                    }
+                                } catch (Exception e) {
+                                    System.out.println("Hello");
+                                }
+                            }
+                        }
+                        """
+        ), List.of(ProblemType.TRY_CATCH_COMPLEXITY));
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testSixteenNestedStatementsAreReported() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+                "Main",
+                """
+                        public class Main {
+                            public static void main(String ...args) {
+                                try {
+                                    if (args.length == 0) {
+                                        int v1 = 1;
+                                        int v2 = 2;
+                                        int v3 = 3;
+                                        int v4 = 4;
+                                        int v5 = 5;
+                                        int v6 = 6;
+                                        int v7 = 7;
+                                        int v8 = 8;
+                                        int v9 = 9;
+                                        int v10 = 10;
+                                        int v11 = 11;
+                                        int v12 = 12;
+                                        int v13 = 13;
+                                        int v14 = 14;
+                                        int v15 = 15;
+                                        // comment
+                                        // comment
+                                        // comment
+                                    }
+                                } catch (Exception e) {
+                                    System.out.println("Hello");
+                                }
+                            }
+                        }
+                        """
+        ), List.of(ProblemType.TRY_CATCH_COMPLEXITY));
+        assertTrue(problems.hasNext(), "At least one problem should be reported");
+        assertEqualsTryCatchComplexity(problems.next());
+        problems.assertExhausted();
+    }
 }
 
 

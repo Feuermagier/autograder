@@ -6,9 +6,9 @@ import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.MethodUtil;
+import de.firemage.autograder.core.integrated.StatementUtil;
 import spoon.reflect.code.CtBlock;
 import spoon.reflect.code.CtCase;
-import spoon.reflect.code.CtCatch;
 import spoon.reflect.code.CtDo;
 import spoon.reflect.code.CtFor;
 import spoon.reflect.code.CtForEach;
@@ -44,37 +44,31 @@ public class TryCatchComplexity extends IntegratedCheck {
 
     @Override
     public void check(StaticAnalysis staticAnalysis) {
-       staticAnalysis.getModel().getRootPackage().accept(new CtScanner() {
-              @Override
-              public void visitCtTry(CtTry ctTry) {
-                  List<CtStatement> statements = new ArrayList<>();
-                  visitNestedStatement(ctTry, statements);
-                  if (statements.size() > MAX_ALLOWED_STATEMENTS) {
-                      addLocalProblem(ctTry,
-                              new LocalizedMessage(LOCALIZED_MESSAGE_KEY, Map.of("max", MAX_ALLOWED_STATEMENTS)),
-                              ProblemType.TRY_CATCH_COMPLEXITY
-                      );
-                  }
-              }
-         });
+        staticAnalysis.getModel().getRootPackage().accept(new CtScanner() {
+                @Override
+                public void visitCtTry(CtTry ctTry) {
+                    List<CtStatement> statements = new ArrayList<>();
+                    visitStatements(StatementUtil.getEffectiveStatements(ctTry.getBody()), statements);
+                    if (statements.size() > MAX_ALLOWED_STATEMENTS) {
+                        addLocalProblem(ctTry,
+                                new LocalizedMessage(LOCALIZED_MESSAGE_KEY, Map.of("max", MAX_ALLOWED_STATEMENTS)),
+                                ProblemType.TRY_CATCH_COMPLEXITY
+                        );
+                    }
+                }
+            });
     }
-    private void visitNestedStatement(CtTry ctTry, List<CtStatement> allStatements) {
-        // filter method invocations and constructor calls to avoid counting nested statements of method invocations
-        List<CtStatement> stats = filterMethodInvocations(ctTry.getBody().getStatements());
-        stats.forEach(statement -> visitStatement(statement, allStatements));
-        allStatements.addAll(extractMethodInvocations(ctTry.getBody().getStatements()));
-    }
-    private List<CtStatement> filterMethodInvocations(List<CtStatement> statements) {
-        return statements.stream()
-                .filter(statement -> !MethodUtil.isInvocation(statement))
-                .toList();
-    }
-
-    private List<CtStatement> extractMethodInvocations(List<CtStatement> statements) {
-        return statements.stream().filter(MethodUtil::isInvocation).toList();
+    private void visitStatements(List<? extends CtStatement> statements, List<CtStatement> allStatements) {
+        // Method invocations count as one statement, their nested statements are not counted.
+        for (CtStatement statement : statements) {
+            if (MethodUtil.isInvocation(statement)) {
+                allStatements.add(statement);
+            } else {
+                visitStatement(statement, allStatements);
+            }
+        }
     }
 
-    // TODO: this could be combined with the duplicatecode check code
     private void visitStatement(CtStatement statement, List<CtStatement> allStatements) {
         // The CtStatement may be null if the body of an if statement is empty. for example "if (true);"
         if (statement == null || allStatements.size() > MAX_ALLOWED_STATEMENTS) {
@@ -87,16 +81,9 @@ public class TryCatchComplexity extends IntegratedCheck {
         statement.accept(new CtScanner() {
             @Override
             public void visitCtTry(CtTry ctTry) {
-                visitNestedStatement(ctTry, allStatements);
-                List<CtCatch> catchers = ctTry.getCatchers();
-                catchers.stream().flatMap(catcher -> catcher.getBody().getStatements().stream())
-                        .filter(statement -> !MethodUtil.isInvocation(statement))
-                        .forEach(statement -> visitStatement(statement, allStatements));
-
-                allStatements.addAll(extractMethodInvocations(catchers
-                        .stream().flatMap(catcher -> catcher.getBody().getStatements().stream())
-                        .toList())
-                );
+                visitStatements(StatementUtil.getEffectiveStatements(ctTry.getBody()), allStatements);
+                ctTry.getCatchers().forEach(catcher ->
+                        visitStatements(StatementUtil.getEffectiveStatements(catcher.getBody()), allStatements));
             }
             @Override
             public void visitCtIf(CtIf ctIf) {
@@ -105,21 +92,16 @@ public class TryCatchComplexity extends IntegratedCheck {
             }
             @Override
             public <R> void visitCtBlock(CtBlock<R> block) {
-                List<CtStatement> blockStatements = block.getStatements();
-                filterMethodInvocations(blockStatements)
-                        .forEach(statement -> visitStatement(statement, allStatements));
-                allStatements.addAll(extractMethodInvocations(blockStatements));
+                visitStatements(StatementUtil.getEffectiveStatements(block), allStatements);
             }
             @Override
             public void visitCtDo(CtDo doLoop) {
                 visitStatement(doLoop.getBody(), allStatements);
             }
             @Override
-            public void visitCtCase(CtCase ctCase) {
+            public <S> void visitCtCase(CtCase<S> ctCase) {
                 allStatements.add(ctCase);
-                filterMethodInvocations(ctCase.getStatements())
-                        .forEach(statement -> visitStatement(statement, allStatements));
-                allStatements.addAll(extractMethodInvocations(ctCase.getStatements()));
+                visitStatements(StatementUtil.getEffectiveStatements(ctCase), allStatements);
             }
             @Override
             public void visitCtFor(CtFor forLoop) {
@@ -134,7 +116,7 @@ public class TryCatchComplexity extends IntegratedCheck {
                 visitStatement(whileLoop.getBody(), allStatements);
             }
             @Override
-            public void visitCtLambda(CtLambda lambda) {
+            public <T> void visitCtLambda(CtLambda<T> lambda) {
                 allStatements.add(lambda.getBody());
             }
         });
