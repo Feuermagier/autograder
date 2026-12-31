@@ -32,7 +32,7 @@ public class ExceptionControlFlowCheck extends IntegratedCheck {
             IndexOutOfBoundsException.class,
             NegativeArraySizeException.class,
             StringIndexOutOfBoundsException.class
-        ) || type.isSubtypeOf(type.getFactory().createCtTypeReference(Error.class));
+        ) || TypeUtil.isSubtypeOf(type, Error.class);
     }
 
     static CtElement catchLocation(CtCatch catchBlock, CtTypeReference<?> type) {

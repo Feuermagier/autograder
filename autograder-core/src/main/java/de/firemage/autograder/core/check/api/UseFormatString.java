@@ -226,8 +226,7 @@ public class UseFormatString extends IntegratedCheck {
     private void checkCtInvocation(CtInvocation<?> ctInvocation) {
         // sb.append("a").append("b").append("c") instead of sb.append("abc")
         // same for sb.append("a").append(someVar) instead of sb.append("a%s", someVar)
-        CtTypeReference<?> stringBuilderType = ctInvocation.getFactory().Type().createReference(java.lang.StringBuilder.class);
-        if (!ctInvocation.getType().equals(stringBuilderType)) {
+        if (!TypeUtil.isTypeEqualTo(ctInvocation.getType(), StringBuilder.class)) {
             return;
         }
 
@@ -265,7 +264,7 @@ public class UseFormatString extends IntegratedCheck {
             if (currentInvocation.getTarget() instanceof CtInvocation<?> ctInvocationTarget) {
                 currentInvocation = ctInvocationTarget;
             // the last part of the chain should be an expression of type StringBuilder
-            } else if (!stringBuilderType.equals(ExpressionUtil.getExpressionType(currentInvocation.getTarget()))) {
+            } else if (!TypeUtil.isTypeEqualTo(ExpressionUtil.getExpressionType(currentInvocation.getTarget()), StringBuilder.class)) {
                 return;
             } else {
                 invocationExpression = currentInvocation.getTarget();

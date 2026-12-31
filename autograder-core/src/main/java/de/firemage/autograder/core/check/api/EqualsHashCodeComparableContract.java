@@ -5,6 +5,7 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.declaration.CtMethod;
 import spoon.reflect.declaration.CtRecord;
@@ -35,7 +36,7 @@ public class EqualsHashCodeComparableContract extends IntegratedCheck {
                 boolean implementsComparable =
                     ctType.getSuperInterfaces()
                           .stream()
-                          .anyMatch(ctTypeReference -> ctTypeReference.getQualifiedName().equals("java.lang.Comparable"));
+                          .anyMatch(ctTypeReference -> TypeUtil.isTypeEqualTo(ctTypeReference, Comparable.class));
 
                 if (!hasEquals && hasHashCode
                     || hasEquals && !hasHashCode

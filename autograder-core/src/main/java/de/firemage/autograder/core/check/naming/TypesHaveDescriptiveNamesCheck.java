@@ -5,6 +5,7 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.declaration.CtType;
 
@@ -34,7 +35,7 @@ public class TypesHaveDescriptiveNamesCheck extends IntegratedCheck {
                     );
                 }
 
-                if (ctType.isSubtypeOf(ctType.getFactory().Type().createReference(java.lang.Exception.class)) && !ctType.getSimpleName().endsWith("Exception")) {
+                if (TypeUtil.isSubtypeOf(ctType.getReference(), Exception.class) && !ctType.getSimpleName().endsWith("Exception")) {
                     addLocalProblem(
                         ctType,
                         new LocalizedMessage("type-has-descriptive-name-exception"),

@@ -61,7 +61,7 @@ public class DoNotMakeConstantsClasses extends IntegratedCheck {
                     if (ctConstructorCall.getArguments().size() != 1) return false;
 
                     CtTypeReference<?> ctTypeReference = ExpressionUtil.getExpressionType(ctConstructorCall.getArguments().get(0));
-                    return ctTypeReference != null && ctTypeReference.getQualifiedName().equals("java.lang.String");
+                    return ctTypeReference != null && TypeUtil.isString(ctTypeReference);
                 })
                 && ctEnum.getEnumValues().size() > FIELD_THRESHOLD;
     }

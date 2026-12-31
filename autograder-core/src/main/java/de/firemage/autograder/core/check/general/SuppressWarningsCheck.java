@@ -5,6 +5,7 @@ import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
+import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.declaration.CtAnnotation;
 
@@ -15,7 +16,7 @@ public class SuppressWarningsCheck extends IntegratedCheck {
         staticAnalysis.processWith(new AbstractProcessor<CtAnnotation<?>>() {
             @Override
             public void process(CtAnnotation<?> annotation) {
-                if (annotation.getAnnotationType().getQualifiedName().equals("java.lang.SuppressWarnings")) {
+                if (TypeUtil.isTypeEqualTo(annotation.getAnnotationType(), SuppressWarnings.class)) {
                     addLocalProblem(
                             annotation,
                             new LocalizedMessage("suppress-warnings"),
