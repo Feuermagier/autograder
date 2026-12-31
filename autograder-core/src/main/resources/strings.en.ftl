@@ -229,6 +229,7 @@ leaked-collection-assign = The method '{$method}' assigns a reference to the fie
 method-should-be-abstract = '{$type}::{$method}' should be abstract and not provide a default implementation
 
 method-should-be-static = The method '{$name}' should be static, because it does not access instance attributes or methods.
+parameter-should-be-attribute = The parameter '{$name}' is always the same object, and it is passed to {$count} methods. It should be an attribute instead.
 
 utility-final = Utility class is not final
 utility-constructor = Utility classes must have a single private no-arg constructor

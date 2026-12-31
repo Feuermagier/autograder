@@ -220,6 +220,7 @@ leaked-collection-assign = Die Methode '{$method}' weist dem Feld '{$field}' ein
 method-should-be-abstract = '{$type}::{$method}' sollte abstrakt sein, anstatt eine Platzhalter-Implementierung anzugeben.
 
 method-should-be-static = Die Methode '{$name}' sollte statisch sein, da sie auf keine Instanzattribute oder Methoden zugreift.
+parameter-should-be-attribute = Der Parameter '{$name}' ist immer dasselbe Objekt und wird an {$count} Methoden übergeben. Er sollte stattdessen ein Attribut sein.
 
 utility-final = Utility-Klasse ist nicht final
 utility-constructor = Utility-Klassen müssen genau einen privaten und parameterlosen Konstruktor haben

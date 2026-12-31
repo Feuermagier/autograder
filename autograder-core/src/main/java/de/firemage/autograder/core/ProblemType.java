@@ -794,6 +794,12 @@ public enum ProblemType implements AbstractProblemType {
     USE_GET_LAST,
 
     /**
+     * Reports a parameter that is always the same object in the methods of a class, it should be an attribute instead.
+     */
+    @HasFalsePositives
+    PARAMETER_SHOULD_BE_ATTRIBUTE,
+
+    /**
      * Reports abstract classes that do not have any abstract methods.
      */
     @HasFalsePositives
