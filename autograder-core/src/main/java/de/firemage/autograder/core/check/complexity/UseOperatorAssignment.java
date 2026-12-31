@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.complexity;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.FactoryUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
@@ -13,7 +14,7 @@ import spoon.reflect.code.CtAssignment;
 import spoon.reflect.code.CtBinaryOperator;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtOperatorAssignment;
-import spoon.reflect.declaration.CtTypedElement;
+import spoon.reflect.reference.CtTypeReference;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,10 +36,12 @@ public class UseOperatorAssignment extends IntegratedCheck {
         BinaryOperatorKind.OR
     );
 
-    private static boolean isCommutativeType(CtTypedElement<?> ctTypedElement) {
-        return ctTypedElement.getType() == null
+    // the cast counts, `(String) value` is a string even if `value` is an `Object`
+    private static boolean isCommutativeType(CtExpression<?> ctExpression) {
+        CtTypeReference<?> type = ExpressionUtil.getExpressionType(ctExpression);
+        return type == null
                || NON_COMMUTATIVE_TYPES.stream()
-                                       .noneMatch(ty -> TypeUtil.isTypeEqualTo(ctTypedElement.getType(), ty));
+                                       .noneMatch(ty -> TypeUtil.isTypeEqualTo(type, ty));
     }
 
     private static boolean isCommutative(BinaryOperatorKind binaryOperatorKind) {
@@ -178,6 +181,13 @@ public class UseOperatorAssignment extends IntegratedCheck {
         // If the variables were numbers, this would be okay to do. So the position does not matter in a sum.
 
         if (matchingIndex != 0 && !isSum(ctBinaryOperator) && (!isCommutative(operator) || !isCommutativeType(lhs))) {
+            return ctAssignment;
+        }
+
+        // `s = s + 1 + 2` is not `s += 1 + 2`, one of the first two added operands must be a string
+        if (!isCommutativeType(lhs)
+            && rightSide.size() > 1
+            && rightSide.stream().limit(2).allMatch(part -> isCommutativeType(part.expression()))) {
             return ctAssignment;
         }
 

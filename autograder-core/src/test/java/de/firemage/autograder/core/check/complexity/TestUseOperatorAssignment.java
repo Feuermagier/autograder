@@ -65,6 +65,14 @@ class TestUseOperatorAssignment extends AbstractCheckTest {
             " c = (char) (c + 1)  | char c                | c += 1       ",
             " a = a / b / c       | int a, int b, int c   | a /= b * c   ",
             " a = a / (b / c)     | int a, int b, int c   | a /= b / c   ",
+            " s = s + b           | String s, int b       | s += b       ",
+            " s = s + b + c       | String s, int b, int c |              ",
+            " s = s + b + c + d   | String s, int b, int c, String d |              ",
+            " s = s + b + c       | String s, String b, int c | s += b + c   ",
+            " s = s + b + c       | String s, int b, String c | s += b + c   ",
+            " s = s + (b + c)     | String s, int b, int c | s += b + c   ",
+            " s = s + b + (c + d) | String s, String b, int c, int d | s += b + (c + d) ",
+            " s = s + 1 + (String) value | String s, Object value | s += 1 + (String) value ",
         }
     )
     void testDifferentTypes(String expression, String arguments, String expected) throws IOException, LinterException {
