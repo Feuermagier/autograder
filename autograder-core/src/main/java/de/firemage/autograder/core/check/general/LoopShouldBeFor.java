@@ -56,7 +56,7 @@ public class LoopShouldBeFor extends IntegratedCheck {
             String result = "%n%s".formatted(this.ctFor);
 
             if (this.beforeLoop != null) {
-                result = "%n%s%s".formatted(this.beforeLoop, result);
+                result = "%n%s;%s".formatted(this.beforeLoop, result);
             }
 
             return result;

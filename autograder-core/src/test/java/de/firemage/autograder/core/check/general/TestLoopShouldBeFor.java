@@ -427,7 +427,7 @@ class TestLoopShouldBeFor extends AbstractCheckTest {
             "",
             "i < array.length",
             "i += 1",
-            "int i = 0",
+            "int i = 0;",
             "{%n    System.out.println(\"i: \" + i);%n}".formatted()
         );
 
@@ -531,7 +531,7 @@ class TestLoopShouldBeFor extends AbstractCheckTest {
             "",
             "i < array.length",
             "i += 1",
-            "int i = 0",
+            "int i = 0;",
             "{%n    System.out.println(\"i: \" + i + \" array[i]: \" + array[i]);%n}".formatted()
         );
 
