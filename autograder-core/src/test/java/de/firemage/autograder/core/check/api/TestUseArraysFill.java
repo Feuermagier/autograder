@@ -306,4 +306,66 @@ class TestUseArraysFill extends AbstractCheckTest {
         assertEqualsReimplementation(problems.next(), "Arrays.fill(d, Map.Entry.comparingByKey())");
         problems.assertExhausted();
     }
+
+    @Test
+    void testCastBoundOfLoop() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.util.Map;
+
+                public class Main {
+                    public static void init(Map<String, Object> map, int[] a) {
+                        for (int i = 0; i <= (Integer) map.get("n"); i++) {
+                            a[i] = 0;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "Arrays.fill(a, 0, (Integer) map.get(\"n\") + 1, 0)");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCastCharStart() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.util.Arrays;
+
+                public class Main {
+                    public static void init(int[] a) {
+                        for (int i = (int) '0'; i < a.length; i++) {
+                            a[i] = 0;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCastEnd() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.util.Arrays;
+
+                public class Main {
+                    public static void init(boolean[] a, int n) {
+                        for (int i = 0; i <= (int) Math.sqrt(n); i++) {
+                            a[i] = true;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "Arrays.fill(a, 0, (int) Math.sqrt(n) + 1, true)");
+        problems.assertExhausted();
+    }
 }

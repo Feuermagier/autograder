@@ -192,4 +192,25 @@ class TestCollectionsNCopies extends AbstractCheckTest {
         assertReimplementation(problems.next(), "((List<Integer>) values).addAll(Collections.nCopies(10, 1))");
         problems.assertExhausted();
     }
+
+    @Test
+    void testCastArgument() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    void foo(List<String> list, Object value) {
+                        for (int i = 0; i < 3; i++) {
+                            list.add((String) value);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "list.addAll(Collections.nCopies(3, (String) value))");
+        problems.assertExhausted();
+    }
 }

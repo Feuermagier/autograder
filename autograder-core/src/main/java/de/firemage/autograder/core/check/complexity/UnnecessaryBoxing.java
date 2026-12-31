@@ -27,7 +27,7 @@ public class UnnecessaryBoxing extends IntegratedCheck {
     private static <T> boolean isLikelyNull(CtExpression<T> ctExpression) {
         return ctExpression == null
             || ExpressionUtil.isNullLiteral(ctExpression)
-            || isBoxedType(ctExpression.getType());
+            || isBoxedType(ExpressionUtil.getExpressionType(ctExpression));
     }
 
     private <T> void checkVariable(CtVariable<T> ctVariable, CodeModel model) {

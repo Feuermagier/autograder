@@ -14,6 +14,7 @@ import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLiteral;
 import spoon.reflect.declaration.CtElement;
+import spoon.reflect.reference.CtTypeReference;
 
 import java.util.Map;
 import java.util.function.Predicate;
@@ -32,15 +33,19 @@ public class IsEmptyReimplementationCheck extends IntegratedCheck {
     }
 
     private static boolean isTargetTypeEqualTo(CtInvocation<?> ctInvocation, Class<?> ctClass) {
-        return ctInvocation.getTarget() != null && TypeUtil.isTypeEqualTo(ctInvocation.getTarget().getType(), ctClass);
+        return ctInvocation.getTarget() != null && TypeUtil.isTypeEqualTo(ExpressionUtil.getExpressionType(ctInvocation.getTarget()), ctClass);
     }
 
     private static boolean isSizeCall(CtInvocation<?> ctInvocation) {
         CtExpression<?> target = ctInvocation.getTarget();
-        return target != null
-            && target.getType().getTypeDeclaration() != null
+        if (target == null) {
+            return false;
+        }
+
+        CtTypeReference<?> targetType = ExpressionUtil.getExpressionType(target);
+        return targetType.getTypeDeclaration() != null
             // the type with the size method must have an isEmpty method
-            && target.getType().getTypeDeclaration().getMethod(
+            && targetType.getTypeDeclaration().getMethod(
                 ctInvocation.getFactory().Type().booleanPrimitiveType(),
                 "isEmpty"
             ) != null
@@ -60,7 +65,7 @@ public class IsEmptyReimplementationCheck extends IntegratedCheck {
     private static CtExpression<?> buildIsEmptySuggestion(CtExpression<?> target) {
         return target.getFactory().createInvocation(
             target.clone(),
-            target.getType()
+            ExpressionUtil.getExpressionType(target)
                 .getTypeDeclaration()
                 .getMethod("isEmpty")
                 .getReference()

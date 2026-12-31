@@ -74,6 +74,40 @@ class TestStringCompareCheck extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testBothOperandsCastFromObject() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    boolean test(Object a, Object b) {
+                        return (String) a == (String) b;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsSuggestion(problems.next(), "(String) a == (String) b", "((String) a).equals((String) b)");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCastNull() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    boolean test(Object a) {
+                        return a == (String) null;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
 }
 
 

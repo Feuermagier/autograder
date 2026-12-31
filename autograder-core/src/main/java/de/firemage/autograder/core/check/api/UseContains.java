@@ -93,14 +93,16 @@ public class UseContains extends IntegratedCheck {
     }
 
     private void checkContains(CtForEach ctForEach) {
-        CtTypeReference<?> type = ctForEach.getExpression().getType();
+        CtTypeReference<?> type = ExpressionUtil.getExpressionType(ctForEach.getExpression());
         String iterable = ctForEach.getExpression().toString();
+        String receiver = ExpressionUtil.toReceiverString(ctForEach.getExpression());
         if (type instanceof CtArrayTypeReference<?> arrayType) {
             // Arrays.asList does not work for arrays of primitives
             if (arrayType.getComponentType().isPrimitive()) {
                 return;
             }
             iterable = "Arrays.asList(%s)".formatted(iterable);
+            receiver = iterable;
         } else if (!TypeUtil.isSubtypeOf(type, Collection.class)) {
             return;
         }
@@ -135,8 +137,9 @@ public class UseContains extends IntegratedCheck {
             return;
         }
 
-        String suggestion = (counter == null ? "%s.contains(%s)" : "Collections.frequency(%s, %s)")
-            .formatted(iterable, value);
+        String suggestion = counter == null
+            ? "%s.contains(%s)".formatted(receiver, value)
+            : "Collections.frequency(%s, %s)".formatted(iterable, value);
         ProblemType problemType = counter == null ? ProblemType.USE_CONTAINS : ProblemType.USE_COLLECTIONS_FREQUENCY;
         this.addLocalProblem(
             ctForEach,

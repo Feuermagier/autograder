@@ -18,8 +18,9 @@ import java.util.Map;
 @ExecutableCheck(reportedProblems = { ProblemType.STRING_COMPARE_BY_REFERENCE })
 public class StringCompareCheck extends IntegratedCheck {
     private static boolean isStringComparison(CtExpression<?> lhs, CtExpression<?> rhs) {
-        return TypeUtil.isString(lhs.getType()) && !ExpressionUtil.isNullLiteral(rhs)
-               || TypeUtil.isString(rhs.getType()) && !ExpressionUtil.isNullLiteral(lhs);
+        return !ExpressionUtil.isNullLiteral(lhs)
+            && !ExpressionUtil.isNullLiteral(rhs)
+            && (TypeUtil.isString(ExpressionUtil.getExpressionType(lhs)) || TypeUtil.isString(ExpressionUtil.getExpressionType(rhs)));
     }
 
     @Override

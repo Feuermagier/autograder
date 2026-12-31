@@ -53,7 +53,7 @@ public final class ElementUtil {
      * @return true if the exception leaves the scope
      */
     public static boolean escapes(CtThrow statement, CtElement scope) {
-        CtTypeReference<?> thrownType = statement.getThrownExpression().getType();
+        CtTypeReference<?> thrownType = ExpressionUtil.getExpressionType(statement.getThrownExpression());
         CtElement child = statement;
         for (CtElement parent : parents(statement)) {
             if (parent == scope || parent instanceof CtExecutable<?>) {
@@ -86,7 +86,7 @@ public final class ElementUtil {
         ctElement.accept(new CtScanner() {
             @Override
             public void visitCtThrow(CtThrow ctThrow) {
-                thrownExceptions.add(ctThrow.getThrownExpression().getType());
+                thrownExceptions.add(ExpressionUtil.getExpressionType(ctThrow.getThrownExpression()));
                 super.visitCtThrow(ctThrow);
             }
 

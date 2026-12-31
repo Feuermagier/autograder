@@ -537,6 +537,64 @@ class TestLoopShouldBeFor extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testForEachOverCastList() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                class Test {
+                    void test(Object values) {
+                        int i = 0;
+                        for (String value : (List<String>) values) {
+                            System.out.println("i: " + i);
+                            i += 1;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsFor(
+            problems.next(),
+            "int i = 0",
+            "i < ((List<String>) values).size()",
+            "i += 1",
+            "{%n    System.out.println(\"i: \" + i);%n}".formatted()
+        );
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testForEachOverCastArray() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                class Test {
+                    void test(Object values) {
+                        int i = 0;
+                        for (String value : (String[]) values) {
+                            System.out.println("i: " + i);
+                            i += 1;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsFor(
+            problems.next(),
+            "int i = 0",
+            "i < ((String[]) values).length",
+            "i += 1",
+            "{%n    System.out.println(\"i: \" + i);%n}".formatted()
+        );
+
+        problems.assertExhausted();
+    }
 }
 
 

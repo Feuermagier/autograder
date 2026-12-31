@@ -156,7 +156,7 @@ public class RepeatedMathOperationCheck extends IntegratedCheck {
                         plusOptimizations.addAndGet(1);
                         return FactoryUtil.createBinaryOperator(
                             expression,
-                            FactoryUtil.makeLiteralNumber(expression.getType(), count),
+                            FactoryUtil.makeLiteralNumber(ExpressionUtil.getExpressionType(expression), count),
                             BinaryOperatorKind.MUL
                         );
                     }
@@ -203,8 +203,8 @@ public class RepeatedMathOperationCheck extends IntegratedCheck {
 
         if (expression instanceof CtBinaryOperator<?> operator && operator.getKind() == kind) {
             // '+' can also be used on Strings, but String operations are not associative
-            if (TypeUtil.isString(operator.getLeftHandOperand().getType()) ||
-                TypeUtil.isString(operator.getRightHandOperand().getType())) {
+            if (TypeUtil.isString(ExpressionUtil.getExpressionType(operator.getLeftHandOperand())) ||
+                TypeUtil.isString(ExpressionUtil.getExpressionType(operator.getRightHandOperand()))) {
                 return Map.of();
             }
 

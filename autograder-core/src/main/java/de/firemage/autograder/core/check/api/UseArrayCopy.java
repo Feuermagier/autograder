@@ -29,6 +29,7 @@ import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.code.UnaryOperatorKind;
 import spoon.reflect.factory.Factory;
+import spoon.reflect.reference.CtTypeReference;
 import spoon.reflect.visitor.filter.VariableAccessFilter;
 
 import java.util.ArrayList;
@@ -48,16 +49,20 @@ public class UseArrayCopy extends IntegratedCheck {
             return true;
         }
         if (expression instanceof CtFieldRead<?> read) {
-            return read.getVariable().getSimpleName().equals("length")
-                && VariableUtil.isLocalOrParameterRead(read.getTarget())
-                && read.getTarget().getType() != null
-                && read.getTarget().getType().isArray();
+            if (!read.getVariable().getSimpleName().equals("length") || !VariableUtil.isLocalOrParameterRead(read.getTarget())) {
+                return false;
+            }
+
+            CtTypeReference<?> targetType = ExpressionUtil.getExpressionType(read.getTarget());
+            return targetType != null && targetType.isArray();
         }
-        return expression instanceof CtInvocation<?> invocation
-            && VariableUtil.isLocalOrParameterRead(invocation.getTarget())
-            && invocation.getTarget().getType() != null
-            && TypeUtil.isTypeEqualTo(invocation.getTarget().getType(), String.class)
-            && MethodUtil.isSignatureEqualTo(invocation.getExecutable(), int.class, "length");
+        if (expression instanceof CtInvocation<?> invocation && VariableUtil.isLocalOrParameterRead(invocation.getTarget())) {
+            CtTypeReference<?> targetType = ExpressionUtil.getExpressionType(invocation.getTarget());
+            return targetType != null
+                && TypeUtil.isTypeEqualTo(targetType, String.class)
+                && MethodUtil.isSignatureEqualTo(invocation.getExecutable(), int.class, "length");
+        }
+        return false;
     }
 
     private record Term(CtExpression<?> expression, boolean positive) {}

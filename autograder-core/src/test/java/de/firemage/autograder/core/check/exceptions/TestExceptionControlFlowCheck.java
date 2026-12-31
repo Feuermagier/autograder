@@ -100,4 +100,27 @@ class TestExceptionControlFlowCheck extends AbstractCheckTest {
         assertCaught(problems.next(), "IllegalStateException", 21);
         problems.assertExhausted();
     }
+
+    @Test
+    void testThrowCastToSubtype() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.io.IOException;
+
+                class Test {
+                    void test(Exception exception) {
+                        try {
+                            throw (IOException) exception;
+                        } catch (IOException e) {
+                            System.out.println("x");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertCaught(problems.next(), "IOException", 7);
+        problems.assertExhausted();
+    }
 }

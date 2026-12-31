@@ -423,4 +423,30 @@ class TestUseContains extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testReturnInCastList() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+            import java.util.List;
+
+            public class Main {
+                int search(Object names, String value) {
+                    for (String name : (List<String>) names) {
+                        if (value.equals(name)) {
+                            return 1;
+                        }
+                    }
+                    return 2;
+                }
+
+                public static void main(String[] args) {}
+            }
+            """
+        ), PROBLEM_TYPES);
+
+        assertEqualsContains(problems.next(), "((List<String>) names).contains(value)");
+        problems.assertExhausted();
+    }
 }

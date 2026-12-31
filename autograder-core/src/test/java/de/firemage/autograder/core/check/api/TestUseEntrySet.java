@@ -168,4 +168,30 @@ class TestUseEntrySet extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testCastReceiver() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Map;
+
+                public class Test {
+                    private Object o;
+
+                    void run() {
+                        for (String key : ((Map<String, String>) this.o).keySet()) {
+                            System.out.println(((Map<String, String>) this.o).get(key));
+                            System.out.println(((Map<String, String>) this.o).get(key));
+                            System.out.println(((Map<String, String>) this.o).get(key));
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertShouldUseEntrySet(problems.next(), "((Map<String, String>) this.o).keySet()", "((Map<String, String>) this.o).entrySet()");
+
+        problems.assertExhausted();
+    }
 }

@@ -103,4 +103,45 @@ class TestScannerClosedCheck extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testClosedThroughCast() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Scanner;
+
+                public class Test {
+                    void run() throws Exception {
+                        Scanner scanner = new Scanner(System.in);
+                        scanner.next();
+                        ((AutoCloseable) scanner).close();
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testClosedThroughCastElement() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Scanner;
+
+                public class Test {
+                    void run() {
+                        Scanner scanner = new Scanner(System.in);
+                        scanner.next();
+                        Object[] holder = {scanner};
+                        ((Scanner) holder[0]).close();
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
 }

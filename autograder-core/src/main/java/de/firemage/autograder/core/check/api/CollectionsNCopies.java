@@ -54,7 +54,7 @@ public class CollectionsNCopies extends IntegratedCheck {
                 }
 
                 CtExpression<?> rhs = ctInvocation.getArguments().get(0);
-                if (!TypeUtil.isImmutable(rhs.getType()) || !ExpressionUtil.isSideEffectFree(rhs)) {
+                if (!TypeUtil.isImmutable(ExpressionUtil.getExpressionType(rhs)) || !ExpressionUtil.isSideEffectFree(rhs)) {
                     return;
                 }
 
@@ -66,10 +66,7 @@ public class CollectionsNCopies extends IntegratedCheck {
                     return;
                 }
 
-                // a cast applies to the whole call without parentheses: (List<Integer>) values.addAll(...)
-                String collection = ctVariableRead.getTypeCasts().isEmpty()
-                    ? ctVariableRead.toString()
-                    : "(%s)".formatted(ctVariableRead);
+                String collection = ExpressionUtil.toReceiverString(ctVariableRead);
 
                 addLocalProblem(
                     ctFor,

@@ -802,4 +802,33 @@ class TestClosedSetOfValues extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testSwitchOnCastCharacter() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    void run(char character) {
+                        switch ((int) character) {
+                            case 'a':
+                                System.out.println("a");
+                                break;
+                            case 'b':
+                                System.out.println("b");
+                                break;
+                            case 'c':
+                                System.out.println("c");
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertClosedSetSwitch(problems.next(), "'a', 'b', 'c'");
+        problems.assertExhausted();
+    }
 }

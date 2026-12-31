@@ -11,6 +11,7 @@ import spoon.reflect.code.CtVariableWrite;
 import spoon.reflect.code.UnaryOperatorKind;
 import spoon.reflect.declaration.CtVariable;
 import spoon.reflect.reference.CtLocalVariableReference;
+import spoon.reflect.reference.CtTypeReference;
 
 import java.util.Optional;
 import java.util.Set;
@@ -63,7 +64,7 @@ public record ForLoopRange(
             // must be i <= or i <
             || !(ctFor.getExpression() instanceof CtBinaryOperator<Boolean> loopExpression)
             || !Set.of(BinaryOperatorKind.LT, BinaryOperatorKind.LE).contains(loopExpression.getKind())
-            || !(TypeUtil.isTypeEqualTo(loopExpression.getRightHandOperand().getType(), int.class, Integer.class))
+            || !(TypeUtil.isTypeEqualTo(ExpressionUtil.getExpressionType(loopExpression.getRightHandOperand()), int.class, Integer.class))
             // check that the left side is the loop variable
             || !(loopExpression.getLeftHandOperand() instanceof CtVariableAccess<?> ctVariableAccess)
             || !ctVariableAccess.getVariable().equals(ctLocalVariable.getReference())
@@ -88,7 +89,7 @@ public record ForLoopRange(
             } else {
                 end = FactoryUtil.createBinaryOperator(
                     end,
-                    FactoryUtil.makeLiteral(end.getType(), 1),
+                    FactoryUtil.makeLiteral((CtTypeReference<Integer>) ExpressionUtil.getExpressionType(end), 1),
                     BinaryOperatorKind.PLUS
                 );
             }

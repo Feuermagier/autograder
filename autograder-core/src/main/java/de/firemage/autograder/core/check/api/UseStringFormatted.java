@@ -26,7 +26,7 @@ public class UseStringFormatted extends IntegratedCheck {
             && ctInvocation.getExecutable().getSimpleName().equals("format")
             && !ctInvocation.getArguments().isEmpty()
             // ensure the first argument is a string (this ignores String.format(Locale, String, Object...))
-            && TypeUtil.isTypeEqualTo(ctInvocation.getArguments().get(0).getType(), java.lang.String.class);
+            && TypeUtil.isTypeEqualTo(ExpressionUtil.getExpressionType(ctInvocation.getArguments().get(0)), java.lang.String.class);
 
         if (!hasInvokedStringFormat) {
             return;
@@ -44,7 +44,7 @@ public class UseStringFormatted extends IntegratedCheck {
         }
 
         String output = "%s.formatted(%s)".formatted(
-            format,
+            ExpressionUtil.toReceiverString(format),
             args.stream().map(CtExpression::toString).reduce((a, b) -> a + ", " + b).orElse("")
         );
 

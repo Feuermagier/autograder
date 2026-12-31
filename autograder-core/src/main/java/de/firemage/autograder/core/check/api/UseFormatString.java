@@ -265,7 +265,7 @@ public class UseFormatString extends IntegratedCheck {
             if (currentInvocation.getTarget() instanceof CtInvocation<?> ctInvocationTarget) {
                 currentInvocation = ctInvocationTarget;
             // the last part of the chain should be an expression of type StringBuilder
-            } else if (!stringBuilderType.equals(currentInvocation.getTarget().getType())) {
+            } else if (!stringBuilderType.equals(ExpressionUtil.getExpressionType(currentInvocation.getTarget()))) {
                 return;
             } else {
                 invocationExpression = currentInvocation.getTarget();
@@ -275,7 +275,7 @@ public class UseFormatString extends IntegratedCheck {
 
         Collections.reverse(formatArgs);
 
-        String target = invocationExpression.toString();
+        String target = ExpressionUtil.toReceiverString(invocationExpression);
         this.checkArgs(ctInvocation, formatArgs, suggestion -> "%s.append(%s)".formatted(target, suggestion));
     }
 

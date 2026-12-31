@@ -55,7 +55,7 @@ public class ExceptionMessageCheck extends IntegratedCheck {
     private static boolean hasMessage(Iterable<? extends CtExpression<?>> arguments) {
         for (CtExpression<?> ctExpression : arguments) {
             // consider a passed throwable as having message
-            if (TypeUtil.isSubtypeOf(ctExpression.getType(), java.lang.Throwable.class)) {
+            if (TypeUtil.isSubtypeOf(ExpressionUtil.getExpressionType(ctExpression), java.lang.Throwable.class)) {
                 return true;
             }
 

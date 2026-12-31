@@ -475,6 +475,25 @@ class TestUseFormatString extends AbstractCheckTest {
         assertUseFormatString("\"anull%db\".formatted(n)", problems.next());
         problems.assertExhausted();
     }
+
+    @Test
+    void testCastStringBuilderReceiver() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static void main(String[] args) {
+                        Object o = new StringBuilder();
+                        int x = 1;
+                        ((StringBuilder) o).append("a: ").append(x).append(" b: ").append(x);
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("((StringBuilder) o).append(\"a: %d b: %d\".formatted(x, x))", problems.next());
+        problems.assertExhausted();
+    }
 }
 
 

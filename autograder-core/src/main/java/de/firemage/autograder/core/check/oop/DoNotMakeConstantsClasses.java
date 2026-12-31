@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.oop;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.VariableUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
@@ -59,7 +60,7 @@ public class DoNotMakeConstantsClasses extends IntegratedCheck {
                 .allMatch(ctConstructorCall -> {
                     if (ctConstructorCall.getArguments().size() != 1) return false;
 
-                    CtTypeReference<?> ctTypeReference = ctConstructorCall.getArguments().get(0).getType();
+                    CtTypeReference<?> ctTypeReference = ExpressionUtil.getExpressionType(ctConstructorCall.getArguments().get(0));
                     return ctTypeReference != null && ctTypeReference.getQualifiedName().equals("java.lang.String");
                 })
                 && ctEnum.getEnumValues().size() > FIELD_THRESHOLD;

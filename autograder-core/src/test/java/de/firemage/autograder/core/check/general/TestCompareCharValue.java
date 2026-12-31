@@ -168,6 +168,25 @@ class TestCompareCharValue extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testCastCharacter() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static void main(String[] args) {
+                        char character = 'a';
+                        boolean isAt = (int) character >= 64;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsCompare(problems.next(), "(int) character", 64, '@');
+
+        problems.assertExhausted();
+    }
 }
 
 

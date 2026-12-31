@@ -93,7 +93,7 @@ public final class ExpressionUtil {
 
         if (expression instanceof CtInvocation<?> invocation &&
             MethodUtil.isSignatureEqualTo(invocation.getExecutable(), String.class, "toString")) {
-            return Optional.of(invocation.getTarget().getType());
+            return Optional.of(ExpressionUtil.getExpressionType(invocation.getTarget()));
         } else {
             return Optional.empty();
         }
@@ -419,7 +419,7 @@ public final class ExpressionUtil {
         // - char
 
         if (!Set.of(BinaryOperatorKind.LT, BinaryOperatorKind.GT).contains(ctBinaryOperator.getKind())
-            || !ctBinaryOperator.getRightHandOperand().getType().isPrimitive()) {
+            || !ExpressionUtil.getExpressionType(ctBinaryOperator.getRightHandOperand()).isPrimitive()) {
             return ctBinaryOperator;
         }
 
@@ -428,14 +428,14 @@ public final class ExpressionUtil {
         CtLiteral step = ctBinaryOperator.getFactory().Core().createLiteral();
 
         Predicate<CtTypeReference<?>> isCharacter = ty -> TypeUtil.isTypeEqualTo(ty, char.class, java.lang.Character.class);
-        if (isCharacter.test(ctBinaryOperator.getRightHandOperand().getType())) {
+        if (isCharacter.test(ExpressionUtil.getExpressionType(ctBinaryOperator.getRightHandOperand()))) {
             // for character use an integer literal
             step.setValue((char) 1);
             step.setType(ctBinaryOperator.getFactory().Type().characterPrimitiveType());
         } else {
             // this assumes that < and > are only used with numbers
-            step.setValue(FoldUtils.convert(ctBinaryOperator.getRightHandOperand().getType(), ((Number) 1).doubleValue()));
-            step.setType(ctBinaryOperator.getRightHandOperand().getType());
+            step.setValue(FoldUtils.convert(ExpressionUtil.getExpressionType(ctBinaryOperator.getRightHandOperand()), ((Number) 1).doubleValue()));
+            step.setType(ExpressionUtil.getExpressionType(ctBinaryOperator.getRightHandOperand()));
         }
 
         CtBinaryOperator<T> result = ctBinaryOperator.clone();
@@ -613,6 +613,15 @@ public final class ExpressionUtil {
         }
 
         return result;
+    }
+
+    // a cast needs parentheses to be the receiver of a call: ((List<String>) names).contains(value)
+    public static String toReceiverString(CtExpression<?> ctExpression) {
+        if (ctExpression.getTypeCasts().isEmpty()) {
+            return ctExpression.toString();
+        }
+
+        return "(%s)".formatted(ctExpression);
     }
 
     @SuppressWarnings("unchecked")

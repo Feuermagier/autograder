@@ -3,6 +3,7 @@ package de.firemage.autograder.core.check.api;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
@@ -25,12 +26,12 @@ public class UseEntrySet extends IntegratedCheck {
     private static boolean hasInvokedKeySet(CtInvocation<?> ctInvocation) {
         return ctInvocation.getTarget() != null
             && ctInvocation.getExecutable() != null
-            && TypeUtil.isSubtypeOf(ctInvocation.getTarget().getType(), java.util.Map.class)
+            && TypeUtil.isSubtypeOf(ExpressionUtil.getExpressionType(ctInvocation.getTarget()), java.util.Map.class)
             && ctInvocation.getExecutable().getSimpleName().equals("keySet");
     }
 
     private static String makeSuggestion(CtInvocation<?> ctInvocation) {
-        String suggestion = "%s.entrySet()".formatted(ctInvocation.getTarget());
+        String suggestion = "%s.entrySet()".formatted(ExpressionUtil.toReceiverString(ctInvocation.getTarget()));
         if (suggestion.startsWith(".")) {
             suggestion = suggestion.substring(1);
         }
