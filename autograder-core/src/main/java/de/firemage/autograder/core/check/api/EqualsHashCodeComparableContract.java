@@ -4,6 +4,7 @@ import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
+import de.firemage.autograder.core.integrated.MethodUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
 import spoon.processing.AbstractProcessor;
@@ -26,9 +27,10 @@ public class EqualsHashCodeComparableContract extends IntegratedCheck {
                 boolean hasHashCode = false;
 
                 for (CtMethod<?> ctMethod : ctType.getMethods()) {
-                    if (ctMethod.getSimpleName().equals("equals")) {
+                    // equals(Point other) does not override equals(Object)
+                    if (MethodUtil.isSignatureEqualTo(ctMethod.getReference(), boolean.class, "equals", Object.class)) {
                         hasEquals = true;
-                    } else if (ctMethod.getSimpleName().equals("hashCode")) {
+                    } else if (MethodUtil.isSignatureEqualTo(ctMethod.getReference(), int.class, "hashCode")) {
                         hasHashCode = true;
                     }
                 }
