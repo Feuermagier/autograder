@@ -4,6 +4,7 @@ import de.firemage.autograder.core.file.StringSourceInfo;
 import de.firemage.autograder.core.file.TempLocation;
 import de.firemage.autograder.core.file.UploadedFile;
 import de.firemage.autograder.core.integrated.DuplicateCodeFinder;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import spoon.reflect.CtModel;
@@ -45,8 +46,10 @@ class TestStructuralEqualsVisitor {
     }
 
     private static void checkStructurallyEqual(CtElement left, CtElement right, CtRole mismatch) {
-        StructuralEqualsVisitor visitor = new StructuralEqualsVisitor(DuplicateCodeFinder.ALLOWED_DIFFERENCE);
-        boolean isEqual = visitor.checkEquals(left, right);
+        // the visitor knows where the mismatch is, the static method also checks the hash codes
+        StructuralEqualsVisitor visitor = new StructuralEqualsVisitor(StructuralEqualsVisitor.onLeftSide(DuplicateCodeFinder.ALLOWED_DIFFERENCE));
+        visitor.checkEquals(left, right);
+        boolean isEqual = StructuralEqualsVisitor.equals(left, right, DuplicateCodeFinder.ALLOWED_DIFFERENCE);
 
         if (mismatch == null) {
             assertTrue(isEqual, "\"%s\" != \"%s\". Mismatch (%s): left: %s, right: %s".formatted(
@@ -79,6 +82,15 @@ class TestStructuralEqualsVisitor {
         checkStructurallyEqual(leftStatement, leftStatement, null);
         checkStructurallyEqual(rightStatement, rightStatement, null);
 
+    }
+
+    @Test
+    void testPredicateSeesBothSides() {
+        CtStatement left = createStatement("a = 1", "int a, int b");
+        CtStatement right = createStatement("b = 1", "int a, int b");
+
+        assertTrue(StructuralEqualsVisitor.equals(left, right, difference -> "b".equals(difference.right().toString())));
+        assertFalse(StructuralEqualsVisitor.equals(left, right, difference -> "a".equals(difference.right().toString())));
     }
 
     @ParameterizedTest
