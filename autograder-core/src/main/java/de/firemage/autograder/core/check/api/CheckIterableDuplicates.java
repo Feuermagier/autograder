@@ -3,23 +3,29 @@ package de.firemage.autograder.core.check.api;
 import de.firemage.autograder.core.LocalizedMessage;
 import de.firemage.autograder.core.ProblemType;
 import de.firemage.autograder.core.check.ExecutableCheck;
+import de.firemage.autograder.core.integrated.ExpressionUtil;
 import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
+import de.firemage.autograder.core.integrated.UsesFinder;
+import de.firemage.autograder.core.integrated.VariableUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.CtAssignment;
 import spoon.reflect.code.CtBreak;
+import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtForEach;
 import spoon.reflect.code.CtIf;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLiteral;
+import spoon.reflect.code.CtLocalVariable;
 import spoon.reflect.code.CtReturn;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtUnaryOperator;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.code.UnaryOperatorKind;
+import spoon.reflect.reference.CtArrayTypeReference;
 import spoon.reflect.reference.CtTypeReference;
 import spoon.reflect.reference.CtVariableReference;
 
@@ -47,22 +53,25 @@ public class CheckIterableDuplicates extends IntegratedCheck {
         return "new HashSet<>(%s).size() == %s".formatted(leftSide, rightSide);
     }
 
-    private static <T> boolean isAddInvocationOnSet(CtInvocation<T> ctInvocation, CtVariableReference<?> argument) {
+    private static <T> boolean isCallOnLoopSet(CtInvocation<T> ctInvocation, String methodName, CtForEach ctForEach) {
         return TypeUtil.isTypeEqualTo(ctInvocation.getExecutable().getType(), boolean.class)
-            && ctInvocation.getExecutable().getSimpleName().equals("add")
+            && ctInvocation.getExecutable().getSimpleName().equals(methodName)
             && ctInvocation.getArguments().size() == 1
             && ctInvocation.getArguments().get(0) instanceof CtVariableRead<?> ctVariableRead
-            && ctVariableRead.getVariable().equals(argument)
-            && TypeUtil.isSubtypeOf(ctInvocation.getTarget().getType(), java.util.Set.class);
+            && ctVariableRead.getVariable().equals(ctForEach.getVariable().getReference())
+            && TypeUtil.isSubtypeOf(ExpressionUtil.getExpressionType(ctInvocation.getTarget()), java.util.Set.class)
+            && ctInvocation.getTarget() instanceof CtVariableRead<?> set
+            && isEmptySetOnlyUsedInLoop(set.getVariable(), ctForEach);
     }
 
-    private static <T> boolean isContainsInvocationOnSet(CtInvocation<T> ctInvocation, CtVariableReference<?> argument) {
-        return TypeUtil.isTypeEqualTo(ctInvocation.getExecutable().getType(), boolean.class)
-            && ctInvocation.getExecutable().getSimpleName().equals("contains")
-            && ctInvocation.getArguments().size() == 1
-            && ctInvocation.getArguments().get(0) instanceof CtVariableRead<?> ctVariableRead
-            && ctVariableRead.getVariable().equals(argument)
-            && TypeUtil.isSubtypeOf(ctInvocation.getTarget().getType(), java.util.Set.class);
+    // the suggestion replaces the set, so it must be empty before the loop and not be needed anywhere else
+    private static boolean isEmptySetOnlyUsedInLoop(CtVariableReference<?> set, CtForEach ctForEach) {
+        return VariableUtil.getVariableDeclaration(set) instanceof CtLocalVariable<?> ctLocalVariable
+            && ctLocalVariable.getDefaultExpression() instanceof CtConstructorCall<?> ctConstructorCall
+            && ctConstructorCall.getArguments().isEmpty()
+            // an outer loop would fill a set declared outside of it
+            && ctLocalVariable.getParent() == ctForEach.getParent()
+            && UsesFinder.variableUses(ctLocalVariable).allMatch(use -> use.hasParent(ctForEach));
     }
 
     @Override
@@ -71,6 +80,12 @@ public class CheckIterableDuplicates extends IntegratedCheck {
             @Override
             public void process(CtForEach ctForEach) {
                 if (ctForEach.isImplicit() || !ctForEach.getPosition().isValidPosition()) {
+                    return;
+                }
+
+                // Arrays.asList does not work for primitive arrays
+                if (ExpressionUtil.getExpressionType(ctForEach.getExpression()) instanceof CtArrayTypeReference<?> arrayType
+                    && arrayType.getComponentType().isPrimitive()) {
                     return;
                 }
 
@@ -100,7 +115,7 @@ public class CheckIterableDuplicates extends IntegratedCheck {
 
                 if ((ctIf.getElseStatement() != null || statements.size() == 2)
                     && ctIf.getCondition() instanceof CtInvocation<?> ctInvocation
-                    && isContainsInvocationOnSet(ctInvocation, ctForEach.getVariable().getReference())) {
+                    && isCallOnLoopSet(ctInvocation, "contains", ctForEach)) {
                     // it invokes contains, so the else must have the add invocation:
 
                     List<CtStatement> elseStatements = new ArrayList<>();
@@ -115,7 +130,8 @@ public class CheckIterableDuplicates extends IntegratedCheck {
                         && effectValue.getValue() instanceof Boolean value
                         && elseStatements.size() == 1
                         && elseStatements.get(0) instanceof CtInvocation<?> ctElseInvocation
-                        && isAddInvocationOnSet(ctElseInvocation, ctForEach.getVariable().getReference())) {
+                        && isCallOnLoopSet(ctElseInvocation, "add", ctForEach)
+                        && ctElseInvocation.getTarget().equals(ctInvocation.getTarget())) {
                         String suggestion = buildSuggestion(ctForEach.getExpression(), Boolean.TRUE.equals(value));
 
                         addLocalProblem(
@@ -154,7 +170,7 @@ public class CheckIterableDuplicates extends IntegratedCheck {
                 if (!(ctIf.getCondition() instanceof CtUnaryOperator<Boolean> ctUnaryOperator
                     && ctUnaryOperator.getKind() == UnaryOperatorKind.NOT
                     && ctUnaryOperator.getOperand() instanceof CtInvocation<?> ctInvocation
-                    && isAddInvocationOnSet(ctInvocation, ctForEach.getVariable().getReference())))
+                    && isCallOnLoopSet(ctInvocation, "add", ctForEach)))
                 {
                     return;
                 }

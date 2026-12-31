@@ -194,6 +194,83 @@ class TestCheckIterableDuplicates extends AbstractCheckTest {
     }
 
     @Test
+    void testPrimitiveArray() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Set;
+                import java.util.HashSet;
+
+                public class Test {
+                    public boolean hasNoDuplicates(int[] array) {
+                        Set<Integer> set = new HashSet<>();
+                        for (int value : array) {
+                            if (!set.add(value)) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testPrimitiveArrayCast() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Set;
+                import java.util.HashSet;
+
+                public class Test {
+                    public boolean hasNoDuplicates(Object values) {
+                        Set<Integer> set = new HashSet<>();
+                        for (int value : (int[]) values) {
+                            if (!set.add(value)) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testSetCast() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Set;
+                import java.util.HashSet;
+                import java.util.List;
+
+                public class Test {
+                    public boolean hasNoDuplicates(List<String> list) {
+                        Object seen = new HashSet<String>();
+                        for (String value : list) {
+                            if (!((Set<String>) seen).add(value)) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "new HashSet<>(list).size() == list.size()");
+        problems.assertExhausted();
+    }
+
+    @Test
     void testAssignmentList() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Test",
@@ -224,6 +301,92 @@ class TestCheckIterableDuplicates extends AbstractCheckTest {
         ), PROBLEM_TYPES);
 
         assertReimplementation(problems.next(), "new HashSet<>(list).size() != list.size()");
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testSetDeclaredBeforeOuterLoop() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Set;
+                import java.util.HashSet;
+                import java.util.List;
+
+                public class Test {
+                    public boolean hasNoDuplicates(List<List<String>> rows) {
+                        Set<String> seen = new HashSet<>();
+                        for (List<String> row : rows) {
+                            for (String value : row) {
+                                if (!seen.add(value)) {
+                                    return false;
+                                }
+                            }
+                        }
+                        return true;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testSetUsedForSomethingElse() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Set;
+                import java.util.HashSet;
+                import java.util.List;
+
+                public class Test {
+                    public boolean isFilled(List<String> list, Set<String> known) {
+                        for (String s : list) {
+                            if (!known.add(s)) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    }
+
+                    public boolean isUsedLater(List<String> list) {
+                        Set<String> set = new HashSet<>();
+                        for (String s : list) {
+                            if (!set.add(s)) {
+                                return false;
+                            }
+                        }
+                        System.out.println(set);
+                        return true;
+                    }
+
+                    public boolean usesTwoSets(List<String> list) {
+                        Set<String> first = new HashSet<>();
+                        Set<String> second = new HashSet<>();
+                        for (String s : list) {
+                            if (first.contains(s)) {
+                                return false;
+                            }
+                            second.add(s);
+                        }
+                        return true;
+                    }
+
+                    public boolean isCopied(List<String> list, Set<String> known) {
+                        Set<String> set = new HashSet<>(known);
+                        for (String s : list) {
+                            if (!set.add(s)) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
 
         problems.assertExhausted();
     }
