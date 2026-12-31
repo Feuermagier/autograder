@@ -321,7 +321,9 @@ public class LeakedCollectionCheck extends IntegratedCheck {
                 return Stream.of(ctReturn);
             }
 
-            return ctStatement.filterChildren(new TypeFilter<>(CtReturn.class)).list(CtReturn.class).stream();
+            // a return in a lambda or anonymous class does not leave this executable
+            return ctStatement.filterChildren(new TypeFilter<>(CtReturn.class)).list(CtReturn.class).stream()
+                .filter(ctReturn -> ctReturn.getParent(CtExecutable.class) == ctExecutable);
         }).toList();
 
         for (CtReturn<?> ctReturn : returns) {
