@@ -1,6 +1,5 @@
 package de.firemage.autograder.core.integrated;
 
-import spoon.reflect.code.CtAssignment;
 import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtLambda;
@@ -204,14 +203,11 @@ public final class MethodUtil {
         if (targetType == null) {
             targetType = statements.get(0).getParent(CtType.class);
         }
-        CtType<?> finalTargetType = targetType;
         Map<CtVariable<?>, List<CtVariableAccess<?>>> args = dependencies(
             statements,
-            // filter out all variable accesses that are of the target type (those variables do not have to be passed as arguments)
-            ctVariable -> finalTargetType == null
-                || !(ctVariable instanceof CtField<?> && ctVariable.getParent(CtType.class) == finalTargetType)
-                || !ctVariable.isStatic(),
-            ctVariableAccess -> true
+            // a method can read and change fields without getting them as arguments
+            ctVariable -> !(ctVariable instanceof CtField<?>),
+            _ -> true
         );
 
         // return variables are those that
@@ -224,7 +220,6 @@ public final class MethodUtil {
         args.forEach((ctVariable, ctVariableAccesses) -> {
             boolean isAssigned = ctVariableAccesses.stream().anyMatch(
                 ctVariableAccess -> ctVariableAccess instanceof CtVariableWrite<?>
-                    && ctVariableAccess.getParent() instanceof CtAssignment<?,?>
             );
 
             if (isAssigned) {
