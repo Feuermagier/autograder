@@ -146,6 +146,36 @@ class TestMathReimplementation extends AbstractCheckTest {
     }
 
     @Test
+    void testMaxMinAssignmentToNarrowTypeNeedsCast() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    public static void foo(char a, short s, int i) {
+                        if (a < 'c') {
+                            a = 'c';
+                        }
+
+                        if (s > 2) {
+                            s = 2;
+                        }
+
+                        if (i < 3) {
+                            i = 3;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "a = (char) Math.max(a, 'c')");
+        assertEqualsReimplementation(problems.next(), "s = (short) Math.min(s, 2)");
+        assertEqualsReimplementation(problems.next(), "i = Math.max(i, 3)");
+
+        problems.assertExhausted();
+    }
+
+    @Test
     void testMaxMinCompoundAssignmentIsIgnored() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Main",

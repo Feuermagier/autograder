@@ -160,6 +160,13 @@ public class MathReimplementation extends IntegratedCheck {
         return uncast.equals(operand);
     }
 
+    // Math.max and Math.min return int for byte, short and char, and long for long operands.
+    private static String getMaxMinCast(CtTypeReference<?> targetType, boolean usesLong) {
+        boolean needsCast = TypeUtil.isTypeEqualTo(targetType, byte.class, short.class, char.class)
+            || (usesLong && TypeUtil.isTypeEqualTo(targetType, int.class));
+        return needsCast ? "(" + targetType.getSimpleName() + ") " : "";
+    }
+
     private void checkMaxMinReturn(CtIf ctIf, CtReturn<?> thenReturn) {
         CtStatement alternative = StatementUtil.unwrapStatement(ctIf.getElseStatement());
         if (alternative == null) {
@@ -204,9 +211,7 @@ public class MathReimplementation extends IntegratedCheck {
 
         // The integral Math overloads use the same promotion as the comparison: int or long.
         boolean usesLong = TypeUtil.isTypeEqualTo(leftType, long.class) || TypeUtil.isTypeEqualTo(rightType, long.class);
-        boolean needsCast = TypeUtil.isTypeEqualTo(returnType, byte.class, short.class, char.class)
-            || (usesLong && TypeUtil.isTypeEqualTo(returnType, int.class));
-        String cast = needsCast ? "(" + returnType.getSimpleName() + ") " : "";
+        String cast = getMaxMinCast(returnType, usesLong);
         String method = thenSelectsLeft == lessThan ? "min" : "max";
         reportMaxMin(ctIf, "return %sMath.%s(%s, %s);".formatted(cast, method, left, right));
     }
@@ -296,9 +301,11 @@ public class MathReimplementation extends IntegratedCheck {
         //     v = expr;
         // }
 
+        // the assigned value fits into the variable, so the operands cannot be long for an int variable
+        String cast = getMaxMinCast(assignedVariable.getType(), false);
         String method = maxOperators.contains(condition.getKind()) ? "max" : "min";
-        reportMaxMin(ctIf, "%s = Math.%s(%s, %s)".formatted(
-            ctVariableWrite, method, elseValue, condition.getRightHandOperand()
+        reportMaxMin(ctIf, "%s = %sMath.%s(%s, %s)".formatted(
+            ctVariableWrite, cast, method, elseValue, condition.getRightHandOperand()
         ));
     }
 
