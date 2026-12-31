@@ -62,6 +62,34 @@ class TestUseModuloOperator extends AbstractCheckTest {
     }
 
     @Test
+    void testConstantBelowOneIsNotReported() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    private static final int LIMIT = 0;
+
+                    public static void test(int a) {
+                        if (a == -1) {
+                            a = 0;
+                        }
+
+                        if (a == 0) {
+                            a = 0;
+                        }
+
+                        if (a == LIMIT) {
+                            a = 0;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
     void testBoxedEqualsNull() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Main",
