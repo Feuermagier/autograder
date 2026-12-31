@@ -309,4 +309,70 @@ class TestSequentialAddAll extends AbstractCheckTest {
         assertEquals(ProblemType.SEQUENTIAL_ADD_ALL, problems.next().getProblemType());
         problems.assertExhausted();
     }
+
+    @Test
+    void testListAddPrimitiveIntLiterals() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<Integer> list) {
+                        list.add(1);
+                        list.add(2);
+                        list.add(4);
+                        list.add(8);
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "Integer", List.of("1", "2", "4", "8"), "list");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddNullLiteral() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<String> list) {
+                        list.add("a");
+                        list.add("b");
+                        list.add(null);
+                        list.add("d");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testListAddOtherCollectionStartsNewSequence() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    public void foo(List<String> first, List<String> second) {
+                        first.add("x");
+                        second.add("a");
+                        second.add("b");
+                        second.add("c");
+                        second.add("d");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsReimplementation(problems.next(), "String", List.of("\"a\"", "\"b\"", "\"c\"", "\"d\""), "second");
+        problems.assertExhausted();
+    }
 }

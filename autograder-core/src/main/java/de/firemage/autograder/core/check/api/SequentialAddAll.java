@@ -132,7 +132,8 @@ public class SequentialAddAll extends IntegratedCheck {
         // Therefore, we only suggest to use `addAll` if the values can be refactored into a constant.
 
         for (CtExpression<?> value: values) {
-            if (!ExpressionUtil.isConstantExpressionOr(value, e -> false)) {
+            // List.of throws a NullPointerException for null
+            if (ExpressionUtil.isNullLiteral(value) || !ExpressionUtil.isConstantExpressionOr(value, e -> false)) {
                 return;
             }
         }
@@ -143,7 +144,7 @@ public class SequentialAddAll extends IntegratedCheck {
                 "common-reimplementation",
                 Map.of(
                     "suggestion", "private static final List<%s> SOME_GOOD_NAME = List.of(%s); /* ... */ %s.addAll(SOME_GOOD_NAME)".formatted(
-                        ExpressionUtil.getExpressionType(values.getFirst()),
+                        ExpressionUtil.getExpressionType(values.getFirst()).box(),
                         values.stream()
                             .map(CtElement::toString)
                             .collect(Collectors.joining(", ")),
@@ -199,22 +200,21 @@ public class SequentialAddAll extends IntegratedCheck {
                         continue;
                     }
 
-                    // if the collection is not yet known, we have found the first add invocation
-                    if (collection == null) {
-                        collection = addInvocation.collection();
-                        addedValues.clear();
-                    }
-
                     // we might encounter an add invocation for a different collection
-                    if (!collection.equals(addInvocation.collection())) {
+                    if (collection != null && !collection.equals(addInvocation.collection())) {
                         // if we have enough values, report the problem
                         if (addedValues.size() > 1) {
                             reportProblem(collection, addedValues);
                         }
 
-                        // if there are multiple collections, just invalidate the state
+                        // the current add invocation is the first one of the new collection
                         collection = null;
-                        continue;
+                    }
+
+                    // if the collection is not yet known, we have found the first add invocation
+                    if (collection == null) {
+                        collection = addInvocation.collection();
+                        addedValues.clear();
                     }
 
                     addedValues.add(addInvocation.value());
