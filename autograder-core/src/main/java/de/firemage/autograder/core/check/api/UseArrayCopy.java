@@ -11,6 +11,7 @@ import de.firemage.autograder.core.integrated.MethodUtil;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
+import de.firemage.autograder.core.integrated.UsesFinder;
 import de.firemage.autograder.core.integrated.VariableUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.BinaryOperatorKind;
@@ -30,7 +31,6 @@ import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.code.UnaryOperatorKind;
 import spoon.reflect.factory.Factory;
 import spoon.reflect.reference.CtTypeReference;
-import spoon.reflect.visitor.filter.VariableAccessFilter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -158,7 +158,7 @@ public class UseArrayCopy extends IntegratedCheck {
     // System.arraycopy evaluates the array only once
     private static boolean isSameArrayInEveryIteration(CtExpression<?> array, ForLoopRange range) {
         return ExpressionUtil.isSideEffectFree(array)
-            && array.getElements(new VariableAccessFilter<>(range.loopVariable())).isEmpty();
+            && !UsesFinder.variableUses(range.loopVariable().getDeclaration()).nestedIn(array).hasAny();
     }
 
     private void checkArrayCopy(CtFor ctFor) {

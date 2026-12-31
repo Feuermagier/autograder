@@ -11,6 +11,7 @@ import de.firemage.autograder.core.integrated.MethodUtil;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
+import de.firemage.autograder.core.integrated.UsesFinder;
 import de.firemage.autograder.core.integrated.VariableUtil;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.BinaryOperatorKind;
@@ -29,11 +30,9 @@ import spoon.reflect.declaration.CtAnnotationMethod;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtVariable;
 import spoon.reflect.factory.Factory;
-import spoon.reflect.visitor.filter.VariableAccessFilter;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 @ExecutableCheck(reportedProblems = { ProblemType.COMMON_REIMPLEMENTATION_STRING_REPEAT })
 public class StringRepeat extends IntegratedCheck {
@@ -96,16 +95,18 @@ public class StringRepeat extends IntegratedCheck {
 
             CtExpression<?> rhs = ExpressionUtil.resolveCtExpression(ctAssignment.getAssignment());
             // return if the for loop uses the loop variable (would not be a simple repetition)
-            if (!ctAssignment.getElements(new VariableAccessFilter<>(forLoopRange.loopVariable())).isEmpty()) {
+            if (UsesFinder.variableUses(forLoopRange.loopVariable().getDeclaration()).nestedIn(ctAssignment).hasAny()) {
                 return;
             }
 
             // return if the rhs or the bound uses the lhs: lhs += rhs + lhs or i < width - lhs.length()
             // the start of the loop is only evaluated once, so it may use the lhs
-            if (lhs instanceof CtVariableAccess<?> ctVariableAccess
-                && Stream.of(rhs, forLoopRange.end()).anyMatch(ctExpression ->
-                    !ctExpression.getElements(new VariableAccessFilter<>(ctVariableAccess.getVariable())).isEmpty())) {
-                return;
+            // the original code is searched, because resolveCtExpression and ForLoopRange.end() can create new elements
+            if (lhs instanceof CtVariableAccess<?> ctVariableAccess) {
+                CtVariable<?> assigned = UsesFinder.getDeclaredVariable(ctVariableAccess);
+                if (UsesFinder.variableUses(assigned).nestedInAny(ctAssignment.getAssignment(), ctFor.getExpression()).hasAny()) {
+                    return;
+                }
             }
 
             // the original code evaluates the rhs in every iteration
@@ -159,7 +160,7 @@ public class StringRepeat extends IntegratedCheck {
 
         CtExpression<?> character = invocation.getArguments().getFirst();
         if (!isPrimitiveValue(character, char.class)
-            || !invocation.getElements(new VariableAccessFilter<>(range.loopVariable())).isEmpty()) {
+            || UsesFinder.variableUses(range.loopVariable().getDeclaration()).nestedIn(invocation).hasAny()) {
             return;
         }
 

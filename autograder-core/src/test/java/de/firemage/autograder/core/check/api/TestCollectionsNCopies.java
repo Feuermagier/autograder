@@ -153,6 +153,53 @@ class TestCollectionsNCopies extends AbstractCheckTest {
     }
 
     @Test
+    void testInclusiveBoundUsesCollection() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    void foo(List<Integer> list, int n) {
+                        for (int i = 0; i <= 10 - list.size(); i++) {
+                            list.add(1);
+                        }
+                        for (int i = 0; i <= n; i++) {
+                            list.add(1);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "list.addAll(Collections.nCopies(n + 1, 1))");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCompactConstructor() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.ArrayList;
+                import java.util.List;
+
+                public record Test(int count) {
+                    public Test {
+                        List<Integer> list = new ArrayList<>();
+                        for (int i = 0; i < 10; i++) {
+                            list.add(1);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "list.addAll(Collections.nCopies(10, 1))");
+        problems.assertExhausted();
+    }
+
+    @Test
     void testNoSet() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Test",

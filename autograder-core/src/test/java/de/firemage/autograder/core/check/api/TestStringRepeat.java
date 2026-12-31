@@ -249,4 +249,30 @@ class TestStringRepeat extends AbstractCheckTest {
         assertReimplementation(problems.next(), "text += \" \".repeat(width - text.length())");
         problems.assertExhausted();
     }
+
+    @Test
+    void testInclusiveBoundUsesResult() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    String foo(String text, int width, int n) {
+                        for (int i = 0; i <= width - text.length(); i++) {
+                            text += " ";
+                        }
+                        for (int i = 0; i < 3; i++) {
+                            text += text;
+                        }
+                        for (int i = 0; i <= n; i++) {
+                            text += " ";
+                        }
+                        return text;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "text += \" \".repeat(n + 1)");
+        problems.assertExhausted();
+    }
 }

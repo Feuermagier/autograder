@@ -9,17 +9,17 @@ import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StatementUtil;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.TypeUtil;
+import de.firemage.autograder.core.integrated.UsesFinder;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtFor;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtStatement;
 import spoon.reflect.code.CtVariableRead;
-import spoon.reflect.visitor.filter.VariableAccessFilter;
+import spoon.reflect.declaration.CtVariable;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 @ExecutableCheck(reportedProblems = { ProblemType.COLLECTIONS_N_COPIES })
 public class CollectionsNCopies extends IntegratedCheck {
@@ -49,7 +49,7 @@ public class CollectionsNCopies extends IntegratedCheck {
                 }
 
                 // return if the for loop uses the loop variable (would not be a simple repetition)
-                if (!ctFor.getBody().getElements(new VariableAccessFilter<>(forLoopRange.loopVariable())).isEmpty()) {
+                if (UsesFinder.variableUses(forLoopRange.loopVariable().getDeclaration()).nestedIn(ctFor.getBody()).hasAny()) {
                     return;
                 }
 
@@ -61,8 +61,9 @@ public class CollectionsNCopies extends IntegratedCheck {
                 // the loop changes the collection, so the value and the bound must not depend on it:
                 // list.add(list.size()) or i < 10 - list.size()
                 // the start of the loop is only evaluated once, so it may use the collection
-                if (Stream.of(rhs, forLoopRange.end()).anyMatch(ctExpression ->
-                    !ctExpression.getElements(new VariableAccessFilter<>(ctVariableRead.getVariable())).isEmpty())) {
+                // the bound is searched in the original condition, because ForLoopRange.end() can create new elements
+                CtVariable<?> collectionVariable = UsesFinder.getDeclaredVariable(ctVariableRead);
+                if (UsesFinder.variableUses(collectionVariable).nestedInAny(rhs, ctFor.getExpression()).hasAny()) {
                     return;
                 }
 
