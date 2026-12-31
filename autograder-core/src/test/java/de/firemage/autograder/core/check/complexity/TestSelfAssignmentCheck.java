@@ -31,6 +31,43 @@ class TestSelfAssignmentCheck extends AbstractCheckTest {
     }
 
     @Test
+    void testNarrowingCastAssignmentIsIgnored() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public double doA(double a) {
+                        double b = a;
+                        b = (int) b;
+                        return b;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCastToSameTypeIsStillReported() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public double doA(double a) {
+                        double b = a;
+                        b = (double) b;
+                        return b;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.next();
+        problems.assertExhausted();
+    }
+
+    @Test
     void testCompoundAssignmentIsIgnored() throws LinterException, IOException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Test",

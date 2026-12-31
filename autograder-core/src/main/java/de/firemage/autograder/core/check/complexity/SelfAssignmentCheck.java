@@ -109,6 +109,11 @@ public class SelfAssignmentCheck extends IntegratedCheck {
                     return;
                 }
 
+                // a cast to another type can change the value
+                if (read.getTypeCasts().stream().anyMatch(ctCast -> !ctCast.equals(write.getType()))) {
+                    return;
+                }
+
                 if (isSelfAssignment(write, read)) {
                     addLocalProblem(assignment,
                         new LocalizedMessage(
