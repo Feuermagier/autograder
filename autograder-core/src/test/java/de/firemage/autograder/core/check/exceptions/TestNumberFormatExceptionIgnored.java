@@ -118,6 +118,77 @@ class TestNumberFormatExceptionIgnored extends AbstractCheckTest {
     }
 
     @Test
+    void testIgnoresOwnParseIntMethod() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    private static int parseInt(String text) {
+                        return text.length();
+                    }
+
+                    private int number(String text) {
+                        return parseInt(text);
+                    }
+
+                    private void catcher() {
+                        try {
+                            System.out.println("Start");
+                        } catch (NumberFormatException e) {
+                            System.out.println("Error");
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testParseInCatchOrFinallyIsNotHandled() throws IOException, LinterException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                import java.util.Scanner;
+
+                public class Main {
+                    private int inCatch(String text) {
+                        try {
+                            return 1;
+                        } catch (NumberFormatException e) {
+                            return Integer.parseInt(text);
+                        }
+                    }
+
+                    private int inFinally(String text) {
+                        try {
+                            return 1;
+                        } catch (NumberFormatException e) {
+                            return 2;
+                        } finally {
+                            Integer.parseInt(text);
+                        }
+                    }
+
+                    private int inResource(String text) {
+                        try (Scanner scanner = new Scanner(String.valueOf(Integer.parseInt(text)))) {
+                            return 1;
+                        } catch (NumberFormatException e) {
+                            return 2;
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsIgnored(problems.next());
+        assertEqualsIgnored(problems.next());
+
+        problems.assertExhausted();
+    }
+
+    @Test
     void testNoExceptionHandling() throws IOException, LinterException {
         ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
             "Main",
