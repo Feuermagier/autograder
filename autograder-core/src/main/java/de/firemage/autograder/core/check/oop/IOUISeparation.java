@@ -9,67 +9,72 @@ import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.ElementUtil;
 import de.firemage.autograder.core.integrated.MethodUtil;
 import de.firemage.autograder.core.integrated.TypeUtil;
+import de.firemage.autograder.core.integrated.UsesFinder;
 import spoon.reflect.CtModel;
-import spoon.reflect.code.CtAbstractInvocation;
-import spoon.reflect.code.CtFieldRead;
-import spoon.reflect.code.CtInvocation;
-import spoon.reflect.code.CtTypeAccess;
-import spoon.reflect.code.CtVariableRead;
+import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.declaration.CtElement;
+import spoon.reflect.declaration.CtExecutable;
 import spoon.reflect.declaration.CtPackage;
 import spoon.reflect.declaration.CtType;
-import spoon.reflect.reference.CtTypeReference;
-import spoon.reflect.visitor.filter.CompositeFilter;
-import spoon.reflect.visitor.filter.FilteringOperator;
-import spoon.reflect.visitor.filter.TypeFilter;
+import spoon.reflect.factory.Factory;
+import spoon.reflect.path.CtRole;
 
+import java.io.Console;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Scanner;
+import java.util.stream.Stream;
 
 @ExecutableCheck(reportedProblems = { ProblemType.UI_INPUT_SEPARATION, ProblemType.UI_OUTPUT_SEPARATION })
 public class IOUISeparation extends IntegratedCheck {
-    private boolean hasAccessedSystem(CtInvocation<?> ctInvocation) {
-        // System.out.println(String) is a CtInvocation of the method println(String)
-        // The target of the invocation is System.out, which is a CtFieldRead
-        // (reads the field `out` of the class `System`)
-        return ctInvocation.getTarget() instanceof CtFieldRead<?> ctFieldRead
-            // access the type that contains the field
-            && ctFieldRead.getTarget() instanceof CtTypeAccess<?> ctTypeAccess
-            // check if the accessed field is out or err
-            && List.of("out", "err").contains(ctFieldRead.getVariable().getSimpleName())
-            // to narrow it down: the field out and err are static and final
-            && ctFieldRead.getVariable().isStatic()
-            && ctFieldRead.getVariable().isFinal()
-            // check that the Attribute is accessed from the class System
-            && TypeUtil.isTypeEqualTo(ctTypeAccess.getAccessedType(), System.class);
+    // The source start is only unique within one file, so the file is compared first.
+    private static final Comparator<CtElement> SOURCE_ORDER = Comparator
+        .comparing((CtElement ctElement) -> ctElement.getPosition().getFile().getPath())
+        .thenComparingInt(ctElement -> ctElement.getPosition().getSourceStart());
+
+    private static boolean isCalledOn(CtElement use) {
+        return use.getRoleInParent() == CtRole.TARGET;
     }
 
-    /**
-     * Checks if the given invocation accesses a Scanner.
-     *
-     * @param ctInvocation the invocation to check
-     * @return true if the invocation called a method on a Scanner, false otherwise
-     */
-    private boolean hasAccessedScanner(CtInvocation<?> ctInvocation) {
-        return ctInvocation.getTarget() instanceof CtVariableRead<?> ctVariableRead
-            && ctVariableRead.getVariable() != null // just to be sure
-            && TypeUtil.isTypeEqualTo(ctVariableRead.getVariable().getType(), java.util.Scanner.class);
+    // System.in.read() reads the stream, but new View(System.in) only passes it on.
+    private static boolean isInputStreamRead(CtElement use) {
+        return isCalledOn(use)
+            || use.getParent() instanceof CtConstructorCall<?> ctConstructorCall
+            && TypeUtil.isTypeEqualTo(ctConstructorCall.getType(), InputStreamReader.class);
     }
 
-    private static boolean isIOInvocation(CtAbstractInvocation<?> invocation) {
-        CtTypeReference<?> declaringType = invocation.getExecutable().getDeclaringType();
-        return declaringType != null && TypeUtil.isTypeEqualTo(declaringType, IO.class);
+    private static Stream<CtElement> findInputUses(Factory factory) {
+        List<CtExecutable<?>> ctExecutables = new ArrayList<>(factory.Type().get(IO.class).getMethodsByName("readln"));
+        ctExecutables.addAll(factory.Type().get(Scanner.class).getMethods());
+        ctExecutables.addAll(factory.Type().get(Console.class).getMethods().stream()
+            .filter(ctMethod -> ctMethod.getSimpleName().startsWith("read"))
+            .toList());
+
+        return Stream.concat(
+            UsesFinder.variableUses(factory.Type().get(System.class).getField("in"))
+                .filter(IOUISeparation::isInputStreamRead),
+            ctExecutables.stream().flatMap(UsesFinder::executableUses)
+        );
     }
 
-    private boolean isInput(CtInvocation<?> invocation) {
-        return this.hasAccessedScanner(invocation)
-            || (invocation.getExecutable().getSimpleName().equals("readln") && isIOInvocation(invocation));
-    }
+    private static Stream<CtElement> findOutputUses(Factory factory) {
+        CtType<IO> ctIO = factory.Type().get(IO.class);
+        List<CtExecutable<?>> ctExecutables = new ArrayList<>(ctIO.getMethodsByName("print"));
+        ctExecutables.addAll(ctIO.getMethodsByName("println"));
+        // readln with a prompt prints the prompt
+        ctExecutables.addAll(ctIO.getMethodsByName("readln").stream()
+            .filter(ctMethod -> !ctMethod.getParameters().isEmpty())
+            .toList());
 
-    private boolean isOutput(CtInvocation<?> invocation) {
-        String methodName = invocation.getExecutable().getSimpleName();
-        return this.hasAccessedSystem(invocation)
-            || ((methodName.equals("print") || methodName.equals("println")) && isIOInvocation(invocation));
+        CtType<System> ctSystem = factory.Type().get(System.class);
+        return Stream.concat(
+            Stream.of(ctSystem.getField("out"), ctSystem.getField("err"))
+                .flatMap(ctField -> UsesFinder.variableUses(ctField).filter(IOUISeparation::isCalledOn)),
+            ctExecutables.stream().flatMap(UsesFinder::executableUses)
+        );
     }
 
     private static boolean isAllowedLocation(boolean requireSameClass, List<? extends CtElement> uses) {
@@ -157,28 +162,15 @@ public class IOUISeparation extends IntegratedCheck {
             }
         }
 
-        List<CtInvocation> inputUses = ctModel.filterChildren(new CompositeFilter<>(
-                FilteringOperator.INTERSECTION,
-                new TypeFilter<>(CtType.class),
-                this::notInMainClass
-            )).filterChildren(new CompositeFilter<>(
-                FilteringOperator.INTERSECTION,
-                new TypeFilter<>(CtInvocation.class),
-                this::isInput
-            ))
-            .list(CtInvocation.class);
-
-        List<CtInvocation> outputUses = ctModel.filterChildren(new CompositeFilter<>(
-                FilteringOperator.INTERSECTION,
-                new TypeFilter<>(CtType.class),
-                this::notInMainClass
-            )).filterChildren(new CompositeFilter<>(
-                FilteringOperator.INTERSECTION,
-                new TypeFilter<>(CtInvocation.class),
-                this::isOutput
-            ))
-            .list(CtInvocation.class);
-
+        Factory factory = staticAnalysis.getFactory();
+        List<CtElement> inputUses = findInputUses(factory)
+            .filter(this::notInMainClass)
+            .sorted(SOURCE_ORDER)
+            .toList();
+        List<CtElement> outputUses = findOutputUses(factory)
+            .filter(this::notInMainClass)
+            .sorted(SOURCE_ORDER)
+            .toList();
 
         if (!isAllowedLocation(requireSameClass, inputUses)) {
             this.addLocalProblem(
