@@ -38,10 +38,19 @@ public class UseOperatorAssignment extends IntegratedCheck {
 
     // the cast counts, `(String) value` is a string even if `value` is an `Object`
     private static boolean isCommutativeType(CtExpression<?> ctExpression) {
-        CtTypeReference<?> type = ExpressionUtil.getExpressionType(ctExpression);
+        return isCommutativeType(ExpressionUtil.getExpressionType(ctExpression));
+    }
+
+    private static boolean isCommutativeType(CtTypeReference<?> type) {
         return type == null
                || NON_COMMUTATIVE_TYPES.stream()
                                        .noneMatch(ty -> TypeUtil.isTypeEqualTo(type, ty));
+    }
+
+    // the type of the operation decides the order, not the type of the left side: `o = "a" + o` with `Object o`
+    // is a string concatenation. `getType()` ignores casts, `(Object) ("a" + o)` is still a concatenation.
+    private static boolean isCommutativeOperation(CtBinaryOperator<?> ctBinaryOperator) {
+        return isCommutativeType(ctBinaryOperator.getType());
     }
 
     private static boolean isCommutative(BinaryOperatorKind binaryOperatorKind) {
@@ -83,7 +92,7 @@ public class UseOperatorAssignment extends IntegratedCheck {
 
     private static boolean isSum(CtBinaryOperator<?> ctBinaryOperator) {
         return (ctBinaryOperator.getKind() == BinaryOperatorKind.PLUS || ctBinaryOperator.getKind() == BinaryOperatorKind.MINUS)
-               && isCommutativeType(ctBinaryOperator);
+               && isCommutativeOperation(ctBinaryOperator);
     }
 
     // `+` and `-` of numbers form one chain, `%` and shifts are never chains
@@ -130,6 +139,22 @@ public class UseOperatorAssignment extends IntegratedCheck {
         return result;
     }
 
+    // The first two operands must be integral and not of the type of the left side, for example
+    // `long l = l * a * b` with `int a` and `int b` needs the cast `l *= (long) a * b`.
+    private static boolean needsCastOfFirstOperand(BinaryOperatorKind operator, CtTypeReference<?> lhsType, List<Operand> rightSide) {
+        if (rightSide.size() < 2
+            || !List.of(BinaryOperatorKind.PLUS, BinaryOperatorKind.MINUS, BinaryOperatorKind.MUL, BinaryOperatorKind.DIV).contains(operator)
+            || !TypeUtil.isTypeEqualTo(lhsType, long.class, float.class, double.class)) {
+            return false;
+        }
+
+        return rightSide.stream().limit(2).allMatch(part -> {
+            CtTypeReference<?> type = ExpressionUtil.getExpressionType(part.expression()).unbox();
+            return TypeUtil.isTypeEqualTo(type, byte.class, short.class, char.class, int.class, long.class)
+                   && !TypeUtil.isTypeEqualTo(type, lhsType);
+        });
+    }
+
     private static CtExpression<?> foldCtAssignment(CtAssignment<?, ?> ctAssignment) {
         // skip operator assignments:
         if (ctAssignment instanceof CtOperatorAssignment<?, ?>) {
@@ -140,6 +165,12 @@ public class UseOperatorAssignment extends IntegratedCheck {
         CtExpression<?> lhs = ctAssignment.getAssigned();
         CtExpression<?> rhs = ctAssignment.getAssignment();
         if (lhs == null || !(rhs instanceof CtBinaryOperator<?> ctBinaryOperator)) {
+            return ctAssignment;
+        }
+
+        // An operator assignment casts to the type of the left side, so only a cast to exactly that type can be left out.
+        // `a += 1` is `a = (int) (a + 1)`, which is not the same as `a = (short) (a + 1)`.
+        if (ctBinaryOperator.getTypeCasts().stream().anyMatch(typeCast -> !typeCast.equals(ExpressionUtil.getExpressionType(lhs)))) {
             return ctAssignment;
         }
 
@@ -183,12 +214,12 @@ public class UseOperatorAssignment extends IntegratedCheck {
         //
         // If the variables were numbers, this would be okay to do. So the position does not matter in a sum.
 
-        if (matchingIndex != 0 && !isSum(ctBinaryOperator) && (!isCommutative(operator) || !isCommutativeType(lhs))) {
+        if (matchingIndex != 0 && !isSum(ctBinaryOperator) && (!isCommutative(operator) || !isCommutativeOperation(ctBinaryOperator))) {
             return ctAssignment;
         }
 
         // `s = s + 1 + 2` is not `s += 1 + 2`, one of the first two added operands must be a string
-        if (!isCommutativeType(lhs)
+        if (!isCommutativeOperation(ctBinaryOperator)
             && rightSide.size() > 1
             && rightSide.stream().limit(2).allMatch(part -> isCommutativeType(part.expression()))) {
             return ctAssignment;
@@ -198,6 +229,16 @@ public class UseOperatorAssignment extends IntegratedCheck {
         BinaryOperatorKind assignmentOperator = isSum(ctBinaryOperator) ? rightSide.getFirst().operator() : operator;
         if (assignmentOperator == BinaryOperatorKind.MINUS || assignmentOperator == BinaryOperatorKind.DIV) {
             rightSide.replaceAll(Operand::invert);
+        }
+
+        // `product *= a * b` would multiply `int a` and `int b` as `int`, which can overflow. In
+        // `product = product * a * b` they are multiplied as `long`, so the first operand gets a cast:
+        // `product *= (long) a * b`. In `product = a * b * product` they are already multiplied as `int`.
+        CtTypeReference<?> lhsType = ExpressionUtil.getExpressionType(lhs).unbox();
+        if (matchingIndex < rightSide.size() && needsCastOfFirstOperand(operator, lhsType, rightSide)) {
+            Operand first = rightSide.getFirst();
+            CtExpression<?> castOperand = ExpressionUtil.castExpression(lhsType, first.expression().clone());
+            rightSide.set(0, new Operand(first.operator(), castOperand));
         }
 
         return FactoryUtil.createOperatorAssignment(

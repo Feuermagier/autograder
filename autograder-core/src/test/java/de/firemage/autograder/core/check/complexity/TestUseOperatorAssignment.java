@@ -77,6 +77,20 @@ class TestUseOperatorAssignment extends AbstractCheckTest {
             " 'a = b | a'         | int a, int b          | 'a |= b'     ",
             " a = a >>> b         | int a, int b          | a >>>= b     ",
             " a = b >>> a         | int a, int b          |              ",
+            " o = \"a\" + o       | Object o               |              ",
+            " o = o + \"a\"       | Object o               | o += \"a\"   ",
+            " o = (Object) (\"a\" + o) | Object o         |              ",
+            " a = (short) (a + 1) | int a                 |              ",
+            " a = (int) (a * 0.5) | int a                 | a *= 0.5     ",
+            " l = l * a * b       | long l, int a, int b   | l *= (long) a * b ",
+            " l = l - a - b       | long l, int a, int b   | l -= (long) a + b ",
+            " d = d / a / b       | double d, int a, int b | d /= (double) a * b ",
+            " l = a * b * l       | long l, int a, int b   | l *= a * b  ",
+            " l = l + a + b       | long l, int a, long b  | l += a + b  ",
+            " l = l & a & b       | long l, int a, int b   | l &= a & b  ",
+            " l = l * a * b       | Long l, int a, int b   | l *= (long) a * b ",
+            " l = a + b + l + c   | long l, int a, int b, int c | l += (long) a + b + c ",
+            " f = f + (int) d + b | float f, double d, int b | f += (float) (int) d + b ",
         }
     )
     void testDifferentTypes(String expression, String arguments, String expected) throws IOException, LinterException {
