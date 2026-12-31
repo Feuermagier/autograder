@@ -289,6 +289,192 @@ class TestUseFormatString extends AbstractCheckTest {
         assertUseFormatString("\"value %s of %s x\".formatted(first, second)", problems.next());
         problems.assertExhausted();
     }
+
+    @Test
+    void testCastToChar() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int n) {
+                        return "a" + (char) n + "b";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"a%cb\".formatted((char) n)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testInlineCastLiteralToChar() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int n) {
+                        return "a" + (char) 65 + n + "b";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"aA%db\".formatted(n)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testInlineCastLiteralCharToInt() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int n) {
+                        return "a" + (int) 'a' + n + "b";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"a97%db\".formatted(n)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testInlineCastLiteralIntToDouble() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int n) {
+                        return "a" + (double) 1 + n + "b";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"a1.0%db\".formatted(n)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCastToLong() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int n) {
+                        return "a" + (long) n + "b" + n + "c";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"a%db%dc\".formatted((long) n, n)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCharArrayAppend() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static void append(StringBuilder stringBuilder, char[] word) {
+                        stringBuilder.append("a").append(word).append("b");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCharArrayConcatenation() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(char[] word, int n) {
+                        return "a" + word + "b" + n;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"a%sb%d\".formatted(word, n)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testNewlineCastToIntIsNotNewline() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int n) {
+                        return "a" + (int) '\\n' + n + "b";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"a10%db\".formatted(n)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testIntTenIsNotNewline() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int n) {
+                        return "a" + 10 + n + "b";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"a10%db\".formatted(n)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testNewlineIsPercentN() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int n) {
+                        return "a" + '\\n' + n + "b";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"a%n%db\".formatted(n)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testNullLiteral() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int n) {
+                        return "a" + null + n + "b";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"anull%db\".formatted(n)", problems.next());
+        problems.assertExhausted();
+    }
 }
 
 

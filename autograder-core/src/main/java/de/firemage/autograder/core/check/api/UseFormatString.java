@@ -9,6 +9,8 @@ import de.firemage.autograder.core.integrated.IntegratedCheck;
 import de.firemage.autograder.core.integrated.StaticAnalysis;
 import de.firemage.autograder.core.integrated.MethodUtil;
 import de.firemage.autograder.core.integrated.TypeUtil;
+import de.firemage.autograder.core.integrated.evaluator.Evaluator;
+import de.firemage.autograder.core.integrated.evaluator.fold.ApplyCasts;
 import spoon.processing.AbstractProcessor;
 import spoon.reflect.code.BinaryOperatorKind;
 import spoon.reflect.code.CtBinaryOperator;
@@ -19,6 +21,7 @@ import spoon.reflect.code.CtTypeAccess;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtTypeInformation;
 import spoon.reflect.factory.TypeFactory;
+import spoon.reflect.reference.CtArrayTypeReference;
 import spoon.reflect.reference.CtTypeReference;
 
 import java.util.ArrayList;
@@ -110,14 +113,18 @@ public class UseFormatString extends IntegratedCheck {
                         return null;
                     }
                 } else if (ctTypeInformation.isPrimitive() && !ctTypeInformation.isArray()) {
-                    // inline literals:
-                    formatString.append(escapeFormat(ctLiteral.getValue().toString()));
+                    // inline literals, the casts change the value: (char) 65 is 'A'
+                    CtLiteral<?> castedLiteral = new Evaluator(ApplyCasts.onLiterals()).evaluate(ctLiteral);
+                    formatString.append(escapeFormat(castedLiteral.getValue().toString()));
+                } else if (ctLiteral.getValue() == null) {
+                    // the null literal prints as the text null
+                    formatString.append("null");
                 }
 
                 continue;
             }
 
-            formatString.append(this.getFormatPlaceholder(ctExpression.getType()));
+            formatString.append(this.getFormatPlaceholder(ExpressionUtil.getExpressionType(ctExpression)));
             // a copy has no parent, so a sum is printed without parentheses
             args.add(ctExpression instanceof CtBinaryOperator<?> ? ctExpression.clone().toString() : ctExpression.toString());
         }
@@ -149,8 +156,10 @@ public class UseFormatString extends IntegratedCheck {
             return FactoryUtil.makeLiteral(typeFactory.stringType(), "\n");
         }
 
+        // the casts are part of the type: (int) '\n' is 10 and not a newline
         if (ctExpression instanceof CtLiteral<?> ctLiteral
-            && ExpressionUtil.areLiteralsEqual(ctLiteral, FactoryUtil.makeLiteral(typeFactory.characterPrimitiveType(), '\n'))) {
+            && ctLiteral.getValue() instanceof Character character && character == '\n'
+            && TypeUtil.isTypeEqualTo(ExpressionUtil.getExpressionType(ctLiteral), char.class)) {
             return FactoryUtil.makeLiteral(typeFactory.stringType(), "\n");
         }
 
@@ -242,6 +251,12 @@ public class UseFormatString extends IntegratedCheck {
             List<CtExpression<?>> arguments = currentInvocation.getArguments();
             // only one argument should be passed to append
             if (arguments.size() != 1) {
+                return;
+            }
+
+            // append(char[]) appends the characters, while %s would print [C@...
+            CtTypeReference<?> argumentType = ExpressionUtil.getExpressionType(arguments.getFirst());
+            if (argumentType instanceof CtArrayTypeReference<?> arrayType && TypeUtil.isTypeEqualTo(arrayType.getComponentType(), char.class)) {
                 return;
             }
 
