@@ -22,6 +22,25 @@ import spoon.reflect.visitor.filter.TypeFilter;
 
 @ExecutableCheck(reportedProblems = { ProblemType.NUMBER_FORMAT_EXCEPTION_IGNORED })
 public class NumberFormatExceptionIgnored extends IntegratedCheck {
+    // the methods that parse a String and throw a NumberFormatException on invalid input
+    private static final List<ParseMethod> PARSE_METHODS = List.of(
+        new ParseMethod(Integer.class, int.class, "parseInt"),
+        new ParseMethod(Long.class, long.class, "parseLong"),
+        new ParseMethod(Double.class, double.class, "parseDouble"),
+        new ParseMethod(Float.class, float.class, "parseFloat"),
+        new ParseMethod(Short.class, short.class, "parseShort"),
+        new ParseMethod(Byte.class, byte.class, "parseByte")
+    );
+
+    private record ParseMethod(Class<?> declaringType, Class<?> returnType, String name) {}
+
+    private static boolean isParseMethod(CtInvocation<?> ctInvocation) {
+        return PARSE_METHODS.stream().anyMatch(parseMethod ->
+            MethodUtil.isSignatureEqualTo(ctInvocation.getExecutable(), parseMethod.returnType(), parseMethod.name(), String.class)
+                && TypeUtil.isTypeEqualTo(ctInvocation.getExecutable().getDeclaringType(), parseMethod.declaringType())
+        );
+    }
+
     @SuppressWarnings("unchecked")
     private static boolean isNumberFormatExceptionCaught(CtInvocation<?> ctInvocation) {
         CtTypeReference<?> numberFormatException = ctInvocation.getFactory().createCtTypeReference(NumberFormatException.class);
@@ -55,9 +74,7 @@ public class NumberFormatExceptionIgnored extends IntegratedCheck {
                     return;
                 }
 
-                if (MethodUtil.isSignatureEqualTo(ctInvocation.getExecutable(), int.class, "parseInt", String.class)
-                    && TypeUtil.isTypeEqualTo(ctInvocation.getExecutable().getDeclaringType(), Integer.class)
-                    && !isNumberFormatExceptionCaught(ctInvocation)) {
+                if (isParseMethod(ctInvocation) && !isNumberFormatExceptionCaught(ctInvocation)) {
                     addLocalProblem(
                         ctInvocation,
                         new LocalizedMessage("number-format-exception-ignored"),
