@@ -53,6 +53,27 @@ class TestStringCompareCheck extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testNotEqualsWithConcatenationAndCastKeepsReceiverInParentheses() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Main",
+            """
+                public class Main {
+                    boolean test(String a, String b, Object o) {
+                        boolean first = a + "x" != b;
+                        boolean second = (String) o != b;
+                        return first || second;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertEqualsSuggestion(problems.next(), "a + \"x\" != b", "!(a + \"x\").equals(b)");
+        assertEqualsSuggestion(problems.next(), "(String) o != b", "!((String) o).equals(b)");
+
+        problems.assertExhausted();
+    }
 }
 
 
