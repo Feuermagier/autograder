@@ -788,6 +788,12 @@ public enum ProblemType implements AbstractProblemType {
     USE_COLLECTIONS_FREQUENCY,
 
     /**
+     * Reports calls like list.get(list.size() - 1), which could be replaced with a call to List#getLast.
+     */
+    @HasFalsePositives
+    USE_GET_LAST,
+
+    /**
      * Reports abstract classes that do not have any abstract methods.
      */
     @HasFalsePositives
