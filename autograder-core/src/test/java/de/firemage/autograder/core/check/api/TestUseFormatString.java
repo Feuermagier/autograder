@@ -202,6 +202,93 @@ class TestUseFormatString extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testLeadingSum() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int a, int b) {
+                        return a + b + " points in " + a + " rounds";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"%d points in %d rounds\".formatted(a + b, a)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testEscapePercent() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    private static final String RATE = "% of ";
+
+                    public static String format(int a, int b) {
+                        return "Got 5" + RATE + a + " and " + b + '%' + System.lineSeparator();
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"Got 5%% of %d and %d%%%n\".formatted(a, b)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testEscapeStringLiteral() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(int a) {
+                        return "say \\"hi\\" to " + a + " Spieler\\nüber C:\\\\ " + a;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"say \\\"hi\\\" to %d Spieler\\nüber C:\\\\ %d\".formatted(a, a)", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testEscapeStringBuilder() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static void append(StringBuilder stringBuilder, String name) {
+                        stringBuilder.append("\\"").append(name).append("%\\"");
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("stringBuilder.append(\"\\\"%s%%\\\"\".formatted(name))", problems.next());
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testFloatingPoint() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    public static String format(double first, float second) {
+                        return "value " + first + " of " + second + " x";
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertUseFormatString("\"value %s of %s x\".formatted(first, second)", problems.next());
+        problems.assertExhausted();
+    }
 }
 
 

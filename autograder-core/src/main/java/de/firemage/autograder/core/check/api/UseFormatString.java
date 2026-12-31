@@ -52,7 +52,8 @@ public class UseFormatString extends IntegratedCheck {
 
         result.add(right);
 
-        while (left instanceof CtBinaryOperator<?> lhs) {
+        // a sum before the first string stays one argument
+        while (left instanceof CtBinaryOperator<?> lhs && TypeUtil.isString(lhs.getType())) {
             result.add(lhs.getRightHandOperand());
             left = lhs.getLeftHandOperand();
         }
@@ -71,7 +72,6 @@ public class UseFormatString extends IntegratedCheck {
                 case "boolean" -> "%b";
                 case "char" -> "%c";
                 case "byte", "short", "int", "long" -> "%d";
-                case "float", "double" -> "%f";
                 default -> "%s";
             };
         }
@@ -79,7 +79,12 @@ public class UseFormatString extends IntegratedCheck {
         return "%s";
     }
 
-    private String buildFormattedString(Iterable<? extends CtExpression<?>> ctExpressions) {
+    // a % in the text must not be read as the start of a placeholder
+    private static String escapeFormat(String text) {
+        return text.replace("%", "%%");
+    }
+
+    private String buildFormattedString(TypeFactory typeFactory, Iterable<? extends CtExpression<?>> ctExpressions) {
         StringBuilder formatString = new StringBuilder();
         Collection<String> args = new ArrayList<>();
 
@@ -97,7 +102,7 @@ public class UseFormatString extends IntegratedCheck {
                     if (value.equals("\n")) {
                         formatString.append("%n");
                     } else {
-                        formatString.append(value);
+                        formatString.append(escapeFormat(value));
                     }
 
                     // if the string ends with a %, the concatenation is likely used to build a format string
@@ -106,14 +111,15 @@ public class UseFormatString extends IntegratedCheck {
                     }
                 } else if (ctTypeInformation.isPrimitive() && !ctTypeInformation.isArray()) {
                     // inline literals:
-                    formatString.append(ctLiteral.getValue());
+                    formatString.append(escapeFormat(ctLiteral.getValue().toString()));
                 }
 
                 continue;
             }
 
             formatString.append(this.getFormatPlaceholder(ctExpression.getType()));
-            args.add(ctExpression.toString());
+            // a copy has no parent, so a sum is printed without parentheses
+            args.add(ctExpression instanceof CtBinaryOperator<?> ? ctExpression.clone().toString() : ctExpression.toString());
         }
 
         // if the format string only contains literals, there is no benefit in using a format string:
@@ -122,7 +128,9 @@ public class UseFormatString extends IntegratedCheck {
             return null;
         }
 
-        return "\"%s\".formatted(%s)".formatted(formatString.toString(), String.join(", ", args));
+        // printing it as a literal adds the quotes and escapes the text
+        CtLiteral<String> formatLiteral = FactoryUtil.makeLiteral(typeFactory.stringType(), formatString.toString());
+        return "%s.formatted(%s)".formatted(formatLiteral.toString(), String.join(", ", args));
     }
 
     private CtExpression<?> resolveExpression(CtExpression<?> ctExpression) {
@@ -160,7 +168,7 @@ public class UseFormatString extends IntegratedCheck {
             return;
         }
 
-        String formattedString = this.buildFormattedString(args);
+        String formattedString = this.buildFormattedString(ctElement.getFactory().Type(), args);
         if (formattedString == null) {
             return;
         }
