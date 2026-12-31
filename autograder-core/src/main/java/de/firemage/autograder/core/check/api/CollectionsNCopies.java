@@ -19,6 +19,7 @@ import spoon.reflect.visitor.filter.VariableAccessFilter;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 @ExecutableCheck(reportedProblems = { ProblemType.COLLECTIONS_N_COPIES })
 public class CollectionsNCopies extends IntegratedCheck {
@@ -41,7 +42,9 @@ public class CollectionsNCopies extends IntegratedCheck {
                     || !(ctInvocation.getExecutable().getSimpleName().equals("add"))
                     || ctInvocation.getArguments().size() != 1
                     || !(ctInvocation.getTarget() instanceof CtVariableRead<?> ctVariableRead)
-                    || !TypeUtil.isSubtypeOf(ctVariableRead.getType(), java.util.Collection.class)) {
+                    || !TypeUtil.isSubtypeOf(ExpressionUtil.getExpressionType(ctVariableRead), java.util.Collection.class)
+                    // a set only needs one add, so the suggestion would not help
+                    || TypeUtil.isSubtypeOf(ExpressionUtil.getExpressionType(ctVariableRead), java.util.Set.class)) {
                     return;
                 }
 
@@ -55,17 +58,25 @@ public class CollectionsNCopies extends IntegratedCheck {
                     return;
                 }
 
-                // the loop changes the collection, so the value must not depend on it: list.add(list.size())
-                if (!rhs.getElements(new VariableAccessFilter<>(ctVariableRead.getVariable())).isEmpty()) {
+                // the loop changes the collection, so the value and the bound must not depend on it:
+                // list.add(list.size()) or i < 10 - list.size()
+                // the start of the loop is only evaluated once, so it may use the collection
+                if (Stream.of(rhs, forLoopRange.end()).anyMatch(ctExpression ->
+                    !ctExpression.getElements(new VariableAccessFilter<>(ctVariableRead.getVariable())).isEmpty())) {
                     return;
                 }
+
+                // a cast applies to the whole call without parentheses: (List<Integer>) values.addAll(...)
+                String collection = ctVariableRead.getTypeCasts().isEmpty()
+                    ? ctVariableRead.toString()
+                    : "(%s)".formatted(ctVariableRead);
 
                 addLocalProblem(
                     ctFor,
                     new LocalizedMessage(
                         "common-reimplementation",
                         Map.of("suggestion", "%s.addAll(Collections.nCopies(%s, %s))".formatted(
-                            ctVariableRead,
+                            collection,
                             forLoopRange.length(),
                             rhs
                         ))

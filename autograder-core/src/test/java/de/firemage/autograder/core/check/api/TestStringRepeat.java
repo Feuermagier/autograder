@@ -192,4 +192,61 @@ class TestStringRepeat extends AbstractCheckTest {
 
         problems.assertExhausted();
     }
+
+    @Test
+    void testRepeatedValueWhichIsNoString() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    String foo(char c, int number, char first, char second, int n) {
+                        String result = "";
+                        for (int i = 0; i < n; i++) {
+                            result += c;
+                        }
+                        for (int i = 0; i < n; i++) {
+                            result += number;
+                        }
+                        for (int i = 0; i < n; i++) {
+                            result += first + second;
+                        }
+                        for (int i = 0; i < n; i++) {
+                            result += ' ';
+                        }
+                        return result;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "result += String.valueOf(c).repeat(n)");
+        assertReimplementation(problems.next(), "result += String.valueOf(number).repeat(n)");
+        assertReimplementation(problems.next(), "result += String.valueOf(first + second).repeat(n)");
+        assertReimplementation(problems.next(), "result += \" \".repeat(n)");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testBoundUsesResult() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                public class Test {
+                    String foo(String text, int width) {
+                        for (int i = 0; i < width - text.length(); i++) {
+                            text += " ";
+                        }
+                        // the start is only evaluated once
+                        for (int i = text.length(); i < width; i++) {
+                            text += " ";
+                        }
+                        return text;
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "text += \" \".repeat(width - text.length())");
+        problems.assertExhausted();
+    }
 }

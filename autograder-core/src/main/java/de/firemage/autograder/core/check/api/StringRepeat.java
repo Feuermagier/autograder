@@ -28,10 +28,12 @@ import spoon.reflect.declaration.CtAnnotation;
 import spoon.reflect.declaration.CtAnnotationMethod;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtVariable;
+import spoon.reflect.factory.Factory;
 import spoon.reflect.visitor.filter.VariableAccessFilter;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 @ExecutableCheck(reportedProblems = { ProblemType.COMMON_REIMPLEMENTATION_STRING_REPEAT })
 public class StringRepeat extends IntegratedCheck {
@@ -98,8 +100,11 @@ public class StringRepeat extends IntegratedCheck {
                 return;
             }
 
-            // return if the rhs uses the lhs: lhs += rhs + lhs
-            if (lhs instanceof CtVariableAccess<?> ctVariableAccess && !rhs.getElements(new VariableAccessFilter<>(ctVariableAccess.getVariable())).isEmpty()) {
+            // return if the rhs or the bound uses the lhs: lhs += rhs + lhs or i < width - lhs.length()
+            // the start of the loop is only evaluated once, so it may use the lhs
+            if (lhs instanceof CtVariableAccess<?> ctVariableAccess
+                && Stream.of(rhs, forLoopRange.end()).anyMatch(ctExpression ->
+                    !ctExpression.getElements(new VariableAccessFilter<>(ctVariableAccess.getVariable())).isEmpty())) {
                 return;
             }
 
@@ -114,21 +119,32 @@ public class StringRepeat extends IntegratedCheck {
                     "common-reimplementation",
                     Map.of(
                         // string.repeat(count)
-                        "suggestion", "%s += %s".formatted(
-                            lhs,
-                            rhs.getFactory().createInvocation(
-                                rhs.clone(),
-                                rhs.getFactory().Type().get(java.lang.String.class)
-                                    .getMethod("repeat", rhs.getFactory().createCtTypeReference(int.class))
-                                    .getReference()
-                                    .clone(),
-                                forLoopRange.length().clone()
-                            ))
+                        "suggestion", "%s += %s".formatted(lhs, printRepeat(rhs, forLoopRange.length()))
                     )
                 ),
                 ProblemType.COMMON_REIMPLEMENTATION_STRING_REPEAT
             );
         }
+    }
+
+    // += appends values which are no strings, so these are converted before repeat is called
+    private static String printRepeat(CtExpression<?> value, CtExpression<Integer> count) {
+        Factory factory = value.getFactory();
+        CtExpression<?> target = value;
+        if (value instanceof CtLiteral<?> literal && literal.getTypeCasts().isEmpty() && !(literal.getValue() instanceof String)) {
+            target = factory.createLiteral(String.valueOf(literal.getValue()));
+        } else if (!TypeUtil.isString(ExpressionUtil.getExpressionType(value))) {
+            return "String.valueOf(%s).repeat(%s)".formatted(value, count);
+        }
+
+        return factory.createInvocation(
+            target.clone(),
+            factory.Type().get(java.lang.String.class)
+                .getMethod("repeat", factory.createCtTypeReference(int.class))
+                .getReference()
+                .clone(),
+            count.clone()
+        ).toString();
     }
 
     private void checkBuilderRepeat(CtFor loop, ForLoopRange range, CtInvocation<?> invocation) {

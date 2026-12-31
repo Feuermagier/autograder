@@ -126,4 +126,70 @@ class TestCollectionsNCopies extends AbstractCheckTest {
         assertReimplementation(problems.next(), "list.addAll(Collections.nCopies(5, other.get(0)))");
         problems.assertExhausted();
     }
+
+    @Test
+    void testBoundUsesCollection() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    void foo(List<Integer> list) {
+                        for (int i = 0; i < 10 - list.size(); i++) {
+                            list.add(1);
+                        }
+                        // the start is only evaluated once
+                        for (int i = list.size(); i < 10; i++) {
+                            list.add(1);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "list.addAll(Collections.nCopies(10 - list.size(), 1))");
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testNoSet() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.Set;
+
+                public class Test {
+                    void foo(Set<Integer> set, int n) {
+                        for (int i = 0; i < n; i++) {
+                            set.add(1);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        problems.assertExhausted();
+    }
+
+    @Test
+    void testCastCollection() throws LinterException, IOException {
+        ProblemIterator problems = this.checkIterator(StringSourceInfo.fromSourceString(
+            "Test",
+            """
+                import java.util.List;
+
+                public class Test {
+                    void foo(Object values) {
+                        for (int i = 0; i < 10; i++) {
+                            ((List<Integer>) values).add(1);
+                        }
+                    }
+                }
+                """
+        ), PROBLEM_TYPES);
+
+        assertReimplementation(problems.next(), "((List<Integer>) values).addAll(Collections.nCopies(10, 1))");
+        problems.assertExhausted();
+    }
 }
