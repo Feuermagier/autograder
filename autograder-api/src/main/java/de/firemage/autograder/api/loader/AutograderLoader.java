@@ -17,11 +17,16 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 public class AutograderLoader {
     private static final String AUTOGRADER_DOWNLOAD_URL = "https://github.com/kit-sdq/autograder/releases/download/%s/autograder-cmd.jar";
     private static final String AUTOGRADER_RELEASE_PATH = "https://github.com/kit-sdq/autograder/releases/latest";
     private static final String RELEASE_TAG_PATH = "/kit-sdq/autograder/releases/tag/";
+
+    private static final Path CACHE_FOLDER = Path.of(
+        System.getProperty("java.io.tmpdir"), "autograder-" + System.getProperty("user.name")
+    );
 
     private static final HttpClient CLIENT = HttpClient.newBuilder()
         .followRedirects(HttpClient.Redirect.NORMAL)
@@ -40,12 +45,7 @@ public class AutograderLoader {
         requireUnloaded();
         String tag = getAutograderVersionTag();
         Path jar = downloadAutograderRelease(tag);
-        try {
-            loadAutograderIntoProcess(jar);
-        } catch (IOException | RuntimeException exception) {
-            deleteFailedDownload(jar, exception);
-            throw exception;
-        }
+        loadAutograderIntoProcess(jar);
         currentTag = tag;
     }
 
@@ -110,8 +110,14 @@ public class AutograderLoader {
 
     private static Path downloadAutograderRelease(String tag) throws IOException {
         String encodedTag = URLEncoder.encode(tag, StandardCharsets.UTF_8).replace("+", "%20");
+        Path jar = CACHE_FOLDER.resolve("autograder-%s.jar".formatted(encodedTag));
+        if (Files.exists(jar)) {
+            return jar;
+        }
+
         HttpRequest request = HttpRequest.newBuilder(URI.create(AUTOGRADER_DOWNLOAD_URL.formatted(encodedTag))).build();
-        Path targetPath = Files.createTempFile("autograder_", ".jar");
+        Files.createDirectories(CACHE_FOLDER);
+        Path targetPath = Files.createTempFile(CACHE_FOLDER, "autograder_", ".tmp");
         LOG.info("Downloading autograder JAR with version/tag {} to {}", tag, targetPath.toAbsolutePath());
 
         try {
@@ -119,7 +125,8 @@ public class AutograderLoader {
             if (response.statusCode() != 200) {
                 throw new IOException("Failed to download autograder, got status code %d".formatted(response.statusCode()));
             }
-            return targetPath;
+            // An aborted download must not be mistaken for the release
+            return Files.move(targetPath, jar, StandardCopyOption.ATOMIC_MOVE);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             var failure = new IOException("Interrupted while downloading autograder", exception);
